@@ -1,0 +1,25 @@
+{
+  "name": "chat-is-this-peak",
+  "version": "0.1.0",
+  "description": "Chat, Is This Peak? — Realistic, voice-reactive live stream chat overlay for OBS with 1,000+ 7TV/custom animated GIFs & stickers and BYO-AI packs.",
+  "type": "module",
+  "scripts": {
+    "dev": "node --import tsx server/index.ts",
+    "start": "node --import tsx server/index.ts --prod",
+    "build": "vite build",
+    "build:exe": "node scripts/build-exe.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/ws": "^8.18.1",
+    "postject": "^1.0.0-alpha.6",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
+}

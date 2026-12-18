@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat, Is This Peak?</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/panel/panel.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- LEFT SLIM ICON RAIL (Concept B) -->
+      <aside class="rail" aria-label="Primary navigation">
+        <div class="rail-brand" title="Chat, Is This Peak?">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l5.5-9.5L13 15l3.5-5.5L21 17" />
+          </svg>
+        </div>
+
+        <nav class="rail-nav">
+          <button class="rail-item active" data-tab="deck" type="button">
+            <span class="rail-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+                <circle cx="12" cy="12" r="2" />
+                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+                <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+              </svg>
+              <span id="rail-live-dot" class="rail-dot"></span>
+            </span>
+            <span class="rail-label">Live Deck</span>
+          </button>
+
+          <button class="rail-item" data-tab="voice" type="button">
+            <span class="rail-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="22" />
+              </svg>
+            </span>
+            <span class="rail-label">Voice AI</span>
+          </button>
+
+          <button class="rail-item" data-tab="emotes" type="button">
+            <span class="rail-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8" />
+                <line x1="9" y1="9.5" x2="9.01" y2="9.5" stroke-width="2.4" />
+                <line x1="15" y1="9.5" x2="15.01" y2="9.5" stroke-width="2.4" />
+              </svg>
+              <span id="tab-emote-count" class="rail-badge">0</span>
+            </span>
+            <span class="rail-label">Emotes</span>
+          </button>
+
+          <button class="rail-item" data-tab="packs" type="button">
+            <span class="rail-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                <polyline points="2 12 12 17 22 12" />
+                <polyline points="2 17 12 22 22 17" />
+              </svg>
+              <span id="tab-pack-count" class="rail-badge">0</span>
+            </span>
+            <span class="rail-label">Packs</span>
+          </button>
+
+          <button class="rail-item" data-tab="hotkeys" type="button">
+            <span class="rail-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10" />
+              </svg>
+            </span>
+            <span class="rail-label">Hotkeys</span>
+          </button>
+        </nav>
+
+        <div class="rail-footer">
+          <button class="rail-item" data-tab="settings" type="button">
+            <span class="rail-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+              </svg>
+            </span>
+            <span class="rail-label">Settings</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- MAIN RIGHT AREA (Header + Workspace + OBS Preview) -->
+      <div class="main-column">
+        <!-- TOP BAR (Concept B) -->
+        <header class="topbar">
+          <div class="topbar-title">
+            <div class="session-line">
+              <span id="status-dot" class="status-dot active"></span>
+              <span id="status-text" class="session-sub">Live Session</span>
+              <span class="session-sep">·</span>
+              <span id="burst-badge" class="session-state">NORMAL</span>
+            </div>
+            <h1>Chat, Is This Peak?</h1>
+          </div>
+
+          <!-- Platform Skin Switcher (Clean, Zero Copyrighted Names) -->
+          <div class="seg-control" role="tablist" aria-label="Chat Skin">
+            <button class="skin-btn active" data-skin="speed" type="button">YT + Twitch</button>
+            <button class="skin-btn" data-skin="twitch" type="button">7TV</button>
+            <button class="skin-btn" data-skin="youtube" type="button">YT</button>
+            <button class="skin-btn" data-skin="instagram" type="button">IG</button>
+          </div>
+
+          <!-- Top-Right OBS & Session Actions -->
+          <div class="topbar-actions">
+            <button id="btn-copy-obs" class="btn btn-outline" type="button" title="Copy OBS Browser Source URL">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <span id="copy-obs-label">Copy OBS Source</span>
+            </button>
+            <button id="btn-float-hud" class="btn btn-outline" type="button" title="Open Always-On-Top Chat Reader for Single-Monitor Setup">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <rect x="12" y="9" width="7" height="9" rx="1" />
+              </svg>
+              <span>Float HUD</span>
+            </button>
+            <button id="btn-open-obs" class="btn btn-icon" type="button" title="Open Overlay in New Tab">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </svg>
+            </button>
+            <button id="btn-toggle-run" class="btn btn-ghost" type="button">Pause</button>
+            <button id="btn-clear-chat" class="btn btn-ghost" type="button">Clear</button>
+          </div>
+        </header>
+
+        <!-- BODY GRID: Center Workspace + Right Live OBS Preview -->
+        <div class="content-grid">
+          <main class="workspace">
+            <!-- ==================== TAB 1: LIVE DECK ==================== -->
+            <section id="tab-deck" class="tab-panel active">
+              <!-- TOP METRICS & SLIDERS STRIP (Concept B) -->
+              <div class="metrics-bar">
+                <div class="metric-cell">
+                  <div class="metric-head">
+                    <span class="metric-label">Viewers</span>
+                    <div class="preset-pills">
+                      <button class="v-preset" data-v="100" type="button">100</button>
+                      <button class="v-preset" data-v="2500" type="button">2.5K</button>
+                      <button class="v-preset" data-v="18400" type="button">18K</button>
+                      <button class="v-preset" data-v="85000" type="button">85K</button>
+                    </div>
+                  </div>
+                  <input id="inp-viewers" class="metric-input scrub-num" type="number" min="5" max="900000" value="18400" aria-label="Viewers" title="Drag left/right to scrub, or click to type" />
+                </div>
+
+                <div class="metric-divider"></div>
+
+                <div class="metric-cell">
+                  <div class="metric-head">
+                    <span class="metric-label">Subscribers</span>
+                    <label class="rate-inline" title="Drag left/right to scrub, or click to type (+/min growth)">
+                      <span>+</span>
+                      <input id="inp-sub-growth" class="rate-input scrub-num" type="number" min="0" max="5000" value="48" aria-label="Subscribers per minute" />
+                      <span>/m</span>
+                    </label>
+                  </div>
+                  <input id="inp-subs" class="metric-input scrub-num" type="number" min="0" max="99999999" value="12840" aria-label="Subscribers" title="Drag left/right to scrub, or click to type" />
+                </div>
+
+                <div class="metric-divider"></div>
+
+                <div class="metric-cell metric-velocity">
+                  <div class="metric-head">
+                    <span class="metric-label">Chat Velocity</span>
+                  </div>
+                  <div class="velocity-row">
+                    <div class="velocity-num">
+                      <span id="val-mps">0.0</span>
+                      <span class="velocity-unit">msg/s</span>
+                    </div>
+                    <svg class="sparkline" viewBox="0 0 84 26" preserveAspectRatio="none" aria-hidden="true">
+                      <polyline id="sparkline-path" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="0,22 84,22" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="metric-divider"></div>
+
+                <div class="metric-sliders">
+                  <div class="mini-slider">
+                    <div class="mini-slider-top">
+                      <span>Speed</span>
+                      <span id="val-speed" class="mono-val">1.0x</span>
+                    </div>
+                    <input id="inp-speed" type="range" min="0.1" max="3.0" step="0.1" value="1.0" />
+                  </div>
+                  <div class="mini-slider">
+                    <div class="mini-slider-top">
+                      <span>Emote Size</span>
+                      <span id="val-emote-scale" class="mono-val">1.05x</span>
+                    </div>
+                    <input id="inp-emote-scale" type="range" min="0.7" max="1.8" step="0.05" value="1.05" />
+                  </div>
+                  <div class="mini-slider">
+                    <div class="mini-slider-top">
+                      <span>Emote Spam</span>
+                      <span id="val-emote-rate" class="mono-val">24%</span>
+                    </div>
+                    <input id="inp-emote-rate" type="range" min="0" max="0.65" step="0.02" value="0.24" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4x2 MONOCHROME REACTION PADS (Concept B Grid + Concept C Logos) -->
+              <div class="pad-grid" id="reaction-pad-grid">
+                <button class="pad-card trig" data-trigger="stream_start" data-action="stream_start" type="button">
+                  <span class="pad-key" data-key-for="stream_start">NUM 1</span>
+                  <span class="pad-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="6 4 20 12 6 20 6 4" />
+                    </svg>
+                  </span>
+                  <span class="pad-title">Start Wave</span>
+                </button>
+
+                <button class="pad-card trig" data-trigger="hype" data-action="hype" type="button">
+                  <span class="pad-key" data-key-for="hype">NUM 2</span>
+                  <span class="pad-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3c.5 3.2-2.2 5.2-2.2 8.2a4.2 4.2 0 0 0 8.4 0c0-2.6-1.4-4.7-2.6-6.2-.2 1.6-1.1 2.7-2.2 3.1.4-2.1-.1-3.9-1.4-5.1Z" />
+                      <path d="M8.5 14.2c-1.1 1-1.7 2.2-1.7 3.5a5.2 5.2 0 0 0 10.4 0c0-1.1-.3-2.1-.9-3" />
+                    </svg>
+                  </span>
+                  <span class="pad-title">Hype</span>
+                </button>
+
+                <button class="pad-card trig" data-trigger="fail" data-action="fail" type="button">
+                  <span class="pad-key" data-key-for="fail">NUM 3</span>
+                  <span class="pad-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="9" />
+                      <line x1="9" y1="9" x2="15" y2="15" />
+                      <line x1="15" y1="9" x2="9" y2="15" />
+                    </svg>
+                  </span>
+                  <span class="pad-title">Fail</span>
+                </button>
+
+                <button class="pad-card trig" data-trigger="funny" data-action="funny" type="button">
+                  <span class="pad-key" data-key-for="funny">NUM 4</span>
+                  <span class="pad-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M8 14s1.5 2.5 4 2.5 4-2.5 4-2.5" />
+                      <path d="M8.5 9.5l1.5 1 1.5-1" />
+                      <path d="M12.5 9.5l1.5 1 1.5-1" />
+                    </svg>
+                  </span>
+                  <span class="pad-title">Laugh</span>
+                </button>
+
+                <button class="pad-card trig" data-trigger="chaos" data-action="chaos" type="button">
+                  <span class="pad-key" data-key-for="chaos">NUM 5</span>
+                  <span class="pad-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="2 12 6 12 8.5 5 11.5 19 14.5 9 16.5 15 18.5 12 22 12" />
+                    </svg>
+                  </span>
+                  <span class="pad-title">Chaos</span>
+                </button>
+
+                <button class="pad-card trig" data-trigger="debate" data-action="debate" type="button">
+                  <span class="pad-key" data-key-for="debate">NUM 6</span>
+                  <span class="pad-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h9" />
+                      <path d="M15 3h4a2 2 0 0 1 2 2v5" />
+                      <line x1="9" y1="9" x2="14" y2="9" />
+                      <line x1="9" y1="12.5" x2="12" y2="12.5" />
+                    </svg>
+                  </span>
+                  <span class="pad-title">Debate</span>
+                </button>
+
+                <button class="pad-card trig" data-trigger="gaslight" data-action="gaslight" type="button">
+                  <span class="pad-key" data-key-for="gaslight">NUM 7</span>
+                  <span class="pad-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                      <circle cx="12" cy="12" r="2.6" />
+                      <line x1="4" y1="4" x2="20" y2="20" />
+                    </svg>
+                  </span>
+                  <span class="pad-title">Gaslight</span>
+                </button>
+
+                <button class="pad-card trig" data-trigger="pause_reading" data-action="pause_reading" type="button">
+                  <span class="pad-key" data-key-for="pause_reading">NUM 8</span>
+                  <span class="pad-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="6" y="4" width="4" height="16" rx="1" />
+                      <rect x="14" y="4" width="4" height="16" rx="1" />
+                    </svg>
+                  </span>
+                  <span class="pad-title">Read Pause</span>
+                </button>
+              </div>
+
+              <!-- EVENTS STRIP (Concept C Monochrome Icons: Super Chat, Poll, Gift Subs, Raid, Pin, Skit) -->
+              <div class="events-panel">
+                <div class="events-quick-row">
+                  <button class="event-pill" data-drawer="superchat" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                      <path d="M12 8.5v7M14 10.5c0-1-1-1.5-2-1.5s-2 .5-2 1.5 1 1.4 2 1.7 2 .7 2 1.8-1 1.5-2 1.5-2-.5-2-1.5" />
+                    </svg>
+                    <span>Super Chat</span>
+                  </button>
+
+                  <button class="event-pill" data-drawer="poll" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="20" x2="18" y2="10" />
+                      <line x1="12" y1="20" x2="12" y2="4" />
+                      <line x1="6" y1="20" x2="6" y2="14" />
+                    </svg>
+                    <span>Poll</span>
+                  </button>
+
+                  <button id="btn-giftsub" class="event-pill" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="8" width="18" height="4" rx="1" />
+                      <path d="M12 8v13" />
+                      <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+                      <path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+                    </svg>
+                    <span>Gift 10 Subs</span>
+                  </button>
+
+                  <button id="btn-raid" class="event-pill" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                    </svg>
+                    <span>Raid (142)</span>
+                  </button>
+
+                  <button class="event-pill" data-drawer="pin" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="17" x2="12" y2="22" />
+                      <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
+                    </svg>
+                    <span>Pin</span>
+                  </button>
+
+                  <button id="btn-demo-skit" class="event-pill" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                      <path d="M7 4v16M17 4v16M2 12h20" />
+                    </svg>
+                    <span>15s Skit</span>
+                  </button>
+                </div>
+
+                <!-- Collapsible Monochrome Event Composers -->
+                <div id="drawer-superchat" class="event-drawer hidden">
+                  <input id="inp-sc-text" type="text" placeholder="Custom Super Chat message (blank = random from pack)" />
+                  <input id="inp-sc-amt" type="number" value="200" min="1" max="50000" style="width: 86px" />
+                  <select id="inp-sc-cur" style="width: 76px">
+                    <option value="INR">INR</option>
+                    <option value="USD">USD</option>
+                  </select>
+                  <button id="btn-superchat" class="btn btn-white btn-sm" type="button">Send</button>
+                </div>
+
+                <div id="drawer-poll" class="event-drawer hidden">
+                  <input id="inp-poll-q" type="text" placeholder="Poll question (e.g. Should I push straight to prod?)" />
+                  <button id="btn-poll" class="btn btn-white btn-sm" type="button">Start Poll</button>
+                </div>
+
+                <div id="drawer-pin" class="event-drawer hidden">
+                  <input id="inp-pin" type="text" placeholder="Pin message at top of chat (leave empty to unpin)" />
+                  <button id="btn-pin" class="btn btn-white btn-sm" type="button">Apply Pin</button>
+                </div>
+              </div>
+
+              <!-- BOTTOM VOICE MIC LISTENER DOCK (Concept B + Concept C) -->
+              <div class="mic-dock" id="mic-dock">
+                <div class="mic-dock-left">
+                  <button id="btn-dock-mic" class="mono-switch" type="button" role="switch" aria-checked="false" aria-label="Toggle Voice Mic Listener">
+                    <span class="mono-switch-thumb"></span>
+                  </button>
+                  <span class="mic-dock-label">Voice Mic Listener</span>
+                </div>
+
+                <div class="waveform" id="dock-waveform" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+
+                <div class="mic-dock-right">
+                  <span id="dock-mic-dot" class="mic-dot"></span>
+                  <span id="dock-mic-status" class="mic-dock-status">Standby · Click to listen</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== TAB 2: VOICE & LOCAL AI ==================== -->
+            <section id="tab-voice" class="tab-panel">
+              <div class="panel-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Live Voice Listener</h2>
+                    <p class="muted">Listens to your mic and fires delayed reactive waves, split debates, and polls.</p>
+                  </div>
+                  <span id="voice-status" class="mono-pill">OFF</span>
+                </div>
+
+                <div class="row-actions">
+                  <button id="btn-mic-toggle" class="btn btn-white" type="button">Start Live Mic Listener</button>
+                  <button id="btn-loud-toggle" class="btn btn-outline" type="button">Loud Yell Auto-React: OFF</button>
+                  <div class="vol-meter" title="Mic input level">
+                    <div id="vol-meter-bar"></div>
+                  </div>
+                </div>
+
+                <div class="transcript-box">
+                  <div class="muted small">Last Heard</div>
+                  <div id="last-transcript" class="transcript-text">Say "chat should I do this?" or test below.</div>
+                  <div id="last-reaction-meta" class="muted small"></div>
+                </div>
+
+                <div class="input-row">
+                  <input id="inp-voice-test" type="text" placeholder='Simulate speaking (e.g. "chat should I do it or not?", "rate this 1 to 10")' />
+                  <button id="btn-voice-test" class="btn btn-white btn-sm" type="button">Test React</button>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Local / Cloud LLM Reactivity</h2>
+                    <p class="muted">Optional local Ollama (`qwen2.5:1.5b`) or Colab tunnel endpoint. Works without GPU too.</p>
+                  </div>
+                  <label class="toggle-inline">
+                    <input id="chk-llm" type="checkbox" />
+                    <span>Enable LLM</span>
+                  </label>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="inp-llm-url">OpenAI-Compatible Endpoint</label>
+                    <input id="inp-llm-url" type="text" value="http://127.0.0.1:11434/v1/chat/completions" />
+                  </div>
+                  <div class="field">
+                    <label for="inp-llm-model">Model Name</label>
+                    <input id="inp-llm-model" type="text" value="qwen2.5:1.5b" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="inp-llm-key">API Key (optional, blank for local Ollama)</label>
+                  <input id="inp-llm-key" type="password" placeholder="Optional bearer token" />
+                </div>
+                <div class="row-actions">
+                  <button id="btn-save-llm" class="btn btn-outline btn-sm" type="button">Save AI Settings</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== TAB 3: EMOTES & STICKERS ==================== -->
+            <section id="tab-emotes" class="tab-panel">
+              <div class="panel-card">
+                <div class="card-head">
+                  <div>
+                    <h2>7TV Animated Emote Library</h2>
+                    <p class="muted">Pull animated WebP/GIF emotes directly from 7TV — zero API key required.</p>
+                  </div>
+                </div>
+
+                <div class="row-actions">
+                  <button class="btn btn-white btn-sm preset-btn" data-preset="xqc_speed" type="button">Import Starter Pack (250+)</button>
+                  <button class="btn btn-outline btn-sm preset-btn" data-preset="top500" type="button">Import Top 500 7TV</button>
+                  <button class="btn btn-outline btn-sm preset-btn" data-preset="top1000" type="button">Import Top 1000 7TV</button>
+                </div>
+
+                <div class="input-row">
+                  <input id="inp-7tv-search" type="text" placeholder="Search 7TV emotes (e.g. KEKW, ICANT, GIGACHAD, CatJam, OMEGALUL)" />
+                  <button id="btn-7tv-search" class="btn btn-outline btn-sm" type="button">Search</button>
+                </div>
+                <div id="emote-status" class="muted small"></div>
+                <div id="seven-tv-results" class="emote-grid"></div>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head">
+                  <h2>Upload Custom GIF / Sticker</h2>
+                </div>
+                <div class="form-grid-3">
+                  <input id="inp-custom-code" type="text" placeholder="Trigger code (e.g. PEAK)" />
+                  <input id="inp-custom-moods" type="text" value="hype,funny,chaos" placeholder="Moods (comma separated)" />
+                  <input id="inp-custom-file" type="file" accept="image/gif,image/webp,image/png,image/jpeg" />
+                </div>
+                <div class="row-actions">
+                  <label class="toggle-inline"><input id="chk-custom-wide" type="checkbox" /> <span>Wide</span></label>
+                  <label class="toggle-inline"><input id="chk-custom-sticker" type="checkbox" /> <span>Large Sticker</span></label>
+                  <label class="toggle-inline"><input id="chk-custom-zw" type="checkbox" /> <span>Zero-Width Overlay</span></label>
+                  <button id="btn-upload-emote" class="btn btn-white btn-sm" type="button">Upload</button>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head">
+                  <h2>Installed Emotes</h2>
+                  <input id="inp-filter-emotes" class="compact-search" type="text" placeholder="Filter by code..." />
+                </div>
+                <div id="local-emote-grid" class="emote-grid"></div>
+              </div>
+            </section>
+
+            <!-- ==================== TAB 4: CHAT PACKS & BYO-AI ==================== -->
+            <section id="tab-packs" class="tab-panel">
+              <div class="panel-card">
+                <div class="card-head">
+                  <h2>Installed Chat Packs</h2>
+                </div>
+                <div id="packs-list" class="packs-list"></div>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head">
+                  <div>
+                    <h2>BYO-AI Prompt Generator</h2>
+                    <p class="muted">Generate a fresh JSON pack using ChatGPT, Gemini, Claude, or DeepSeek, then paste it below.</p>
+                  </div>
+                </div>
+                <div class="form-grid-3">
+                  <input id="inp-pr-niche" type="text" value="gaming + variety + chaos" placeholder="Niche" />
+                  <input id="inp-pr-topic" type="text" value="live stream & gaming" placeholder="Topic / Game" />
+                  <input id="inp-pr-lang" type="text" value="English" placeholder="Language" />
+                </div>
+                <div class="row-actions">
+                  <button id="btn-gen-prompt" class="btn btn-white btn-sm" type="button">Generate Prompt</button>
+                  <button id="btn-copy-prompt" class="btn btn-outline btn-sm" type="button">Copy Prompt</button>
+                </div>
+                <textarea id="txt-prompt" rows="5" readonly placeholder="Click Generate Prompt..."></textarea>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head">
+                  <h2>Import Chat Pack JSON</h2>
+                </div>
+                <textarea id="txt-import-json" rows="5" placeholder="Paste raw JSON output from any AI (markdown fences & trailing commas auto-repaired)..."></textarea>
+                <div class="row-actions">
+                  <button id="btn-import-pack" class="btn btn-white btn-sm" type="button">Import & Merge Pack</button>
+                  <span id="import-report" class="muted small"></span>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== TAB 5: GAME-SAFE HOTKEYS & CONTROLLER ==================== -->
+            <section id="tab-hotkeys" class="tab-panel">
+              <div class="panel-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Game-Safe Keyboard Hotkeys</h2>
+                    <p class="muted">Defaults to Numpad 1–8 so WASD and number slots never clash in games. Supports F13–F24 and Ctrl/Alt combos.</p>
+                  </div>
+                  <button id="btn-reset-hotkeys" class="btn btn-outline btn-sm" type="button">Reset Defaults</button>
+                </div>
+                <div id="hotkey-list" class="hotkey-list"></div>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Controller / Gamepad Chords</h2>
+                    <p class="muted">Hold LB (Left Bumper) + D-Pad or Face Button mid-game to fire reactions without touching the keyboard.</p>
+                  </div>
+                  <label class="toggle-inline">
+                    <input id="chk-gamepad" type="checkbox" checked />
+                    <span>Enable Controller</span>
+                  </label>
+                </div>
+                <div class="gamepad-status-bar">
+                  <span id="gamepad-dot" class="mic-dot"></span>
+                  <span id="gamepad-name">No controller detected — press any button on your controller to connect</span>
+                  <span id="gamepad-last-btn" class="mono-pill">IDLE</span>
+                </div>
+                <div class="gamepad-grid">
+                  <div class="gp-row"><span>Start Wave</span><kbd>LB + D-Pad Up</kbd></div>
+                  <div class="gp-row"><span>Hype</span><kbd>LB + Y</kbd></div>
+                  <div class="gp-row"><span>Fail</span><kbd>LB + B</kbd></div>
+                  <div class="gp-row"><span>Laugh</span><kbd>LB + A</kbd></div>
+                  <div class="gp-row"><span>Chaos</span><kbd>LB + X</kbd></div>
+                  <div class="gp-row"><span>Debate</span><kbd>LB + D-Pad Right</kbd></div>
+                  <div class="gp-row"><span>Gaslight</span><kbd>LB + D-Pad Down</kbd></div>
+                  <div class="gp-row"><span>Read Pause</span><kbd>LB + D-Pad Left</kbd></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== TAB 6: SETTINGS ==================== -->
+            <section id="tab-settings" class="tab-panel">
+              <div class="panel-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Overlay & Stream Settings</h2>
+                    <p class="muted">OBS Browser Source URL: <code id="obs-url" class="inline-code">http://127.0.0.1:7777/overlay</code></p>
+                  </div>
+                </div>
+
+                <div class="settings-list">
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Streamer Name</div>
+                      <div class="muted small">Used to replace {streamer} tags in chat packs.</div>
+                    </div>
+                    <input id="inp-streamer" class="setting-control" type="text" value="Streamer" />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Chat Entry Animation</div>
+                      <div class="muted small">Direction messages slide into the OBS overlay.</div>
+                    </div>
+                    <select id="sel-anim" class="setting-control">
+                      <option value="slide-right">Slide Right</option>
+                      <option value="slide-left">Slide Left</option>
+                      <option value="slide-up">Pop Up</option>
+                    </select>
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Username Width (YT + Twitch)</div>
+                      <div class="muted small">Auto-shrinks usernames when your OBS box is narrow.</div>
+                    </div>
+                    <select id="sel-names" class="setting-control">
+                      <option value="auto">Auto-shrink</option>
+                      <option value="compact">Always Short</option>
+                      <option value="full">Always Full</option>
+                    </select>
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Chat Font Size (px)</div>
+                      <div class="muted small">Scales text and emotes in the overlay.</div>
+                    </div>
+                    <input id="inp-font" class="setting-control" type="number" min="12" max="34" value="18" style="width: 90px" />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Bottom White Live Subscriber Box</div>
+                      <div class="muted small">Displays a bold live rolling subscriber count box at bottom-right.</div>
+                    </div>
+                    <input id="chk-subbox" class="mono-check" type="checkbox" checked />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Top Viewer HUD Bar</div>
+                      <div class="muted small">Shows live pill, viewers, and subs at the top of the overlay.</div>
+                    </div>
+                    <input id="chk-hud" class="mono-check" type="checkbox" />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Multistream Platform Icons (7TV Skin)</div>
+                      <div class="muted small">Shows YouTube/Twitch platform badges alongside 7TV chatters.</div>
+                    </div>
+                    <input id="chk-multi" class="mono-check" type="checkbox" checked />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">"Simulated Chat" Disclosure Tag</div>
+                      <div class="muted small">Optional subtle badge for skits and demos.</div>
+                    </div>
+                    <input id="chk-sim" class="mono-check" type="checkbox" />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Safe Mode Filter</div>
+                      <div class="muted small">Filters unsafe messages, phone numbers, and links on import.</div>
+                    </div>
+                    <input id="chk-safe" class="mono-check" type="checkbox" checked />
+                  </div>
+                </div>
+              </div>
+            </section>
+          </main>
+
+          <!-- RIGHT LIVE OBS OVERLAY PREVIEW (Concept B) -->
+          <aside class="preview-pane">
+            <div class="preview-head">
+              <span class="preview-title">OBS Overlay Preview</span>
+              <div class="preview-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+            </div>
+
+            <div id="preview-frame-wrap" class="preview-frame-wrap">
+              <iframe id="overlay-preview" src="/overlay?bg=dark" title="Live OBS Chat Overlay"></iframe>
+            </div>
+
+            <div class="preview-foot">
+              <div class="seg-control seg-sm">
+                <button class="bg-btn" data-bg="demo" type="button">Cam</button>
+                <button class="bg-btn active" data-bg="dark" type="button">Dark</button>
+                <button class="bg-btn" data-bg="checker" type="button">Transparent</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/panel/panel.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+release/
+data/config.json
+data/emotes/catalog.json
+data/emotes/custom/*
+!data/emotes/custom/.gitkeep
+data/packs/personal-*.json
+data/packs/santosh-*.json
+*.log

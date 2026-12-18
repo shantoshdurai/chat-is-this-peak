@@ -1,0 +1,140 @@
+{
+  "schema_version": "1.0",
+  "pack": {
+    "id": "global-stream-chaos-2026",
+    "name": "Global Stream Chaos Pack",
+    "author": "chat-is-this-peak",
+    "generated_with": "curated",
+    "created": "2026-12-18",
+    "trend_window": "2026-H2",
+    "lang": "en",
+    "niche": "gaming-variety",
+    "license": "CC0-1.0"
+  },
+  "enabled": true,
+  "usernames": [
+    "juicer_99",
+    "hype_squad07",
+    "drilla_cs",
+    "chatting_enjoyer",
+    "lurker_king",
+    "lil_bro_tv",
+    "real_npc_42",
+    "glazer_supreme",
+    "skibidi_ceo",
+    "zero_ping_hero",
+    "copium_dealer",
+    "widepeepo_sad",
+    "clip_farmer99",
+    "certified_lurker",
+    "w_chat_only",
+    "not_a_paid_actor"
+  ],
+  "moods": {
+    "stream_start": [
+      { "text": "FIRST", "order": 1 },
+      { "text": "W STREAM ALREADY", "order": 2 },
+      { "text": "yo we live", "order": 2 },
+      { "text": "finally bro", "order": 3 }
+    ],
+    "ambient": [
+      "yo chat",
+      "whats the plan today",
+      "im supposed to be asleep rn",
+      "chat moving slow today",
+      "anyone else watching from bed",
+      "bro look at chat",
+      "read chat bro",
+      "w haircut",
+      "who asked",
+      "valid",
+      "type shi",
+      "actually true",
+      "real",
+      "no shot",
+      "wait what happened"
+    ],
+    "hype": [
+      { "text": "W", "echo": [4, 12] },
+      { "text": "LETS GOOOOOO", "echo": [3, 9] },
+      { "text": "HOLYYYYY", "echo": [2, 6] },
+      "HIM",
+      "HE IS HIM",
+      "ACTUALLY GOATED",
+      "GOAT",
+      "INSANE",
+      "OH MY GOD",
+      "PEAK STREAM",
+      "BEST STREAMER ON EARTH"
+    ],
+    "fail": [
+      { "text": "L", "echo": [4, 12] },
+      "SO BAD",
+      "WHIFFED",
+      "NAH BRO QUIT",
+      "HOW DO YOU MISS THAT",
+      "PAID ACTOR",
+      "ACTUALLY WASHED",
+      "COOKED",
+      "BRO THOUGHT HE WAS HIM",
+      "DELETE CHANNEL"
+    ],
+    "funny": [
+      { "text": "LMAOOOOOO", "echo": [3, 8] },
+      "AINT NO WAY",
+      "BRO WHAT WAS THAT",
+      "IM DEAD 💀",
+      "MY STOMACH HURTS",
+      "BRO STOP 😭😭😭",
+      "NO WAY HE SAID THAT",
+      "NAHHHHH"
+    ],
+    "chaos": [
+      { "text": "AYOOO", "echo": [3, 9] },
+      { "text": "HUH", "echo": [4, 10] },
+      { "text": "WHAT", "echo": [3, 8] },
+      { "text": "6 7", "echo": [5, 14] },
+      { "text": "DOOMSDAY", "echo": [4, 10] },
+      "SPAM",
+      "LOCK IN",
+      "CHAT IS COOKED",
+      "WHOA WHOA WHOA",
+      "STOP YAPPING"
+    ],
+    "questions": [
+      "what game next",
+      "how long is stream today",
+      "did u eat yet",
+      "who is winning",
+      "how old are u",
+      "pc specs?"
+    ],
+    "debate_yes": [
+      { "text": "YES", "echo": [4, 9] },
+      "DO IT",
+      "100% YES",
+      "SEND IT",
+      "SAY LESS DO IT"
+    ],
+    "debate_no": [
+      { "text": "NO", "echo": [4, 9] },
+      "DONT DO IT",
+      "HELL NAH",
+      "ABORT",
+      "SKIP"
+    ],
+    "gaslight": [
+      { "text": "NO AUDIO", "echo": [3, 8] },
+      "MUTED",
+      "FIX MIC",
+      "LAGGY",
+      "SCREEN FROZE"
+    ]
+  },
+  "superchats": [
+    { "text": "W STREAM BRO LOVE FROM INDIA", "amount": 5, "currency": "USD" },
+    { "text": "READ MY NAME PLS", "amount": 2, "currency": "USD" },
+    { "text": "DO A BACKFLIP RIGHT NOW", "amount": 10, "currency": "USD" },
+    { "text": "CHAT IS THIS PEAK?? YES IT IS", "amount": 20, "currency": "USD" }
+  ]
+}

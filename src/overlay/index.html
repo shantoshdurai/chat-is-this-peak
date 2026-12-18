@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat, Is This Peak? — OBS Overlay</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Roboto:wght@500;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/overlay/overlay.css" />
+  </head>
+  <body class="skin-twitch">
+    <div id="overlay-root">
+      <!-- Top HUD: Live viewers, subs, simulated tag -->
+      <div id="hud" class="hud hidden">
+        <div class="hud-pill live-pill">
+          <span class="live-dot"></span>
+          <span>LIVE</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-icon">👁</span>
+          <span id="hud-viewers">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-icon">★</span>
+          <span id="hud-subs">0</span>
+        </div>
+        <div id="hud-sim" class="hud-pill sim-pill">SIMULATED CHAT</div>
+      </div>
+
+      <!-- Hype Train Banner -->
+      <div id="hype-train" class="hype-train hidden">
+        <div class="ht-top">
+          <span id="ht-label">🚂 HYPE TRAIN LVL 1</span>
+          <span id="ht-pct">50%</span>
+        </div>
+        <div class="ht-bar-bg"><div id="ht-bar-fill" class="ht-bar-fill"></div></div>
+      </div>
+
+      <!-- Live Poll Widget -->
+      <div id="poll-box" class="poll-box hidden">
+        <div class="poll-header">
+          <span class="poll-tag">LIVE POLL</span>
+          <span id="poll-question"></span>
+        </div>
+        <div id="poll-options" class="poll-options"></div>
+      </div>
+
+      <!-- Pinned Message -->
+      <div id="pinned-box" class="pinned-box hidden">
+        <span class="pin-badge">📌 PINNED</span>
+        <span id="pinned-user" class="pinned-user"></span>
+        <span id="pinned-text" class="pinned-text"></span>
+      </div>
+
+      <!-- Chat Feed -->
+      <div id="chat-feed" class="chat-feed"></div>
+
+      <!-- Classic IShowSpeed White Live Subscriber Counter Box -->
+      <div id="speed-sub-box" class="speed-sub-box hidden">
+        <div id="speed-sub-num" class="speed-sub-num">12,840</div>
+      </div>
+
+      <!-- Instagram Floating Hearts Layer -->
+      <div id="hearts-layer" class="hearts-layer"></div>
+    </div>
+
+    <script type="module" src="/overlay/overlay.ts"></script>
+  </body>
+</html>
