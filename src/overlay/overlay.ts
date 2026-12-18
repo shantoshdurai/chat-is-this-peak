@@ -15,6 +15,8 @@ const htLabelEl = document.getElementById('ht-label') as HTMLSpanElement;
 const htPctEl = document.getElementById('ht-pct') as HTMLSpanElement;
 const htFillEl = document.getElementById('ht-bar-fill') as HTMLDivElement;
 const pinnedBoxEl = document.getElementById('pinned-box') as HTMLDivElement;
+const pinnedByEl = document.getElementById('pinned-by') as HTMLSpanElement;
+const pinnedAvatarEl = document.getElementById('pinned-avatar') as HTMLSpanElement;
 const pinnedUserEl = document.getElementById('pinned-user') as HTMLSpanElement;
 const pinnedTextEl = document.getElementById('pinned-text') as HTMLSpanElement;
 const speedSubBoxEl = document.getElementById('speed-sub-box') as HTMLDivElement;
@@ -224,10 +226,36 @@ function getYoutubeAvatarUri(name: string): string | null {
 function renderTokens(container: HTMLElement, tokens: MessageToken[]): void {
   for (const tok of tokens) {
     if (tok.type === 'text') {
-      const span = document.createElement('span');
-      span.className = 'msg-text';
-      span.textContent = tok.value;
-      container.appendChild(span);
+      const parts = tok.value.split(/(:loading:)/gi);
+      for (const p of parts) {
+        if (!p) continue;
+        if (p.toLowerCase() === ':loading:') {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('class', 'yt-loading-emoji');
+          svg.setAttribute('aria-label', 'Loading');
+          const track = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          track.setAttribute('cx', '12');
+          track.setAttribute('cy', '12');
+          track.setAttribute('r', '9');
+          track.setAttribute('fill', 'none');
+          track.setAttribute('stroke', 'rgba(255,255,255,0.25)');
+          track.setAttribute('stroke-width', '3');
+          const arc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          arc.setAttribute('d', 'M12 3a9 9 0 0 1 9 9');
+          arc.setAttribute('fill', 'none');
+          arc.setAttribute('stroke', '#ffffff');
+          arc.setAttribute('stroke-width', '3');
+          arc.setAttribute('stroke-linecap', 'round');
+          svg.append(track, arc);
+          container.appendChild(svg);
+        } else {
+          const span = document.createElement('span');
+          span.className = 'msg-text';
+          span.textContent = p;
+          container.appendChild(span);
+        }
+      }
     } else if (tok.type === 'mention') {
       const span = document.createElement('span');
       span.className = 'mention';
@@ -504,6 +532,52 @@ function spawnHeart(color: string): void {
   setTimeout(() => h.remove(), 2500);
 }
 
+function renderRollingSubCount(formatted: string): void {
+  const prevLen = Number(speedSubNumEl.dataset.len || 0);
+  const chars = formatted.split('');
+  if (prevLen !== chars.length || speedSubNumEl.dataset.rendered !== '1') {
+    speedSubNumEl.textContent = '';
+    speedSubNumEl.dataset.len = String(chars.length);
+    speedSubNumEl.dataset.rendered = '1';
+    for (const ch of chars) {
+      if (/\d/.test(ch)) {
+        const col = document.createElement('span');
+        col.className = 'sub-digit-col';
+        const strip = document.createElement('span');
+        strip.className = 'sub-digit-strip';
+        for (let d = 0; d <= 9; d++) {
+          const s = document.createElement('span');
+          s.textContent = String(d);
+          strip.appendChild(s);
+        }
+        strip.style.transform = `translate3d(0, -${Number(ch) * 1.08}em, 0)`;
+        col.appendChild(strip);
+        speedSubNumEl.appendChild(col);
+      } else {
+        const comma = document.createElement('span');
+        comma.className = 'sub-comma';
+        comma.textContent = ch;
+        speedSubNumEl.appendChild(comma);
+      }
+    }
+    return;
+  }
+
+  const children = Array.from(speedSubNumEl.children) as HTMLElement[];
+  chars.forEach((ch, idx) => {
+    const node = children[idx];
+    if (!node) return;
+    if (/\d/.test(ch)) {
+      const strip = node.firstElementChild as HTMLElement | null;
+      if (strip) {
+        strip.style.transform = `translate3d(0, -${Number(ch) * 1.08}em, 0)`;
+      }
+    } else {
+      node.textContent = ch;
+    }
+  });
+}
+
 function applyState(state: OverlayState): void {
   const s = state.settings;
   document.body.classList.remove(
@@ -533,18 +607,16 @@ function applyState(state: OverlayState): void {
   const showSubBox = Boolean(s.showSubBox);
   speedSubBoxEl.classList.toggle('hidden', !showSubBox);
 
-  if (s.subscribers !== lastSubCount) {
+  if (s.subscribers !== lastSubCount || speedSubNumEl.dataset.rendered !== '1') {
     const formatted = formatCount(s.subscribers);
     hudSubsEl.textContent = `${formatted} subs`;
-    speedSubNumEl.textContent = formatted;
+    renderRollingSubCount(formatted);
     if (lastSubCount > 0 && s.subscribers > lastSubCount) {
       hudSubsEl.classList.remove('sub-tick');
       void hudSubsEl.offsetWidth;
       hudSubsEl.classList.add('sub-tick');
     }
     lastSubCount = s.subscribers;
-  } else if (!speedSubNumEl.textContent || speedSubNumEl.textContent === '12,840') {
-    speedSubNumEl.textContent = formatCount(s.subscribers);
   }
 
   hudSimEl.classList.toggle('hidden', !s.showSimulatedBadge);
@@ -588,10 +660,13 @@ function applyState(state: OverlayState): void {
     pollBoxEl.classList.add('hidden');
   }
 
-  // Pinned message
+  // Pinned message (YouTube Live style)
   if (state.pinnedMessage) {
+    const cleanUser = state.pinnedMessage.user.replace(/^@/, '') || 'Streamer';
     pinnedBoxEl.classList.remove('hidden');
-    pinnedUserEl.textContent = `${state.pinnedMessage.user}:`;
+    pinnedByEl.textContent = `Pinned by ${cleanUser}`;
+    pinnedAvatarEl.textContent = cleanUser.charAt(0).toUpperCase();
+    pinnedUserEl.textContent = `@${cleanUser}`;
     pinnedTextEl.textContent = state.pinnedMessage.text;
   } else {
     pinnedBoxEl.classList.add('hidden');

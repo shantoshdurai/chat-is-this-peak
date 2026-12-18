@@ -40,20 +40,30 @@
         <div class="ht-bar-bg"><div id="ht-bar-fill" class="ht-bar-fill"></div></div>
       </div>
 
-      <!-- Live Poll Widget -->
+      <!-- Live Poll Widget (YouTube Live style) -->
       <div id="poll-box" class="poll-box hidden">
         <div class="poll-header">
-          <span class="poll-tag">LIVE POLL</span>
+          <span class="poll-tag">POLL</span>
           <span id="poll-question"></span>
         </div>
         <div id="poll-options" class="poll-options"></div>
       </div>
 
-      <!-- Pinned Message -->
+      <!-- Pinned Message (YouTube Live style) -->
       <div id="pinned-box" class="pinned-box hidden">
-        <span class="pin-badge">📌 PINNED</span>
-        <span id="pinned-user" class="pinned-user"></span>
-        <span id="pinned-text" class="pinned-text"></span>
+        <div class="pin-meta">
+          <svg class="pin-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M16 3H8v2h1v5l-2 2v2h4v7l1 1 1-1v-7h4v-2l-2-2V5h1V3z"/>
+          </svg>
+          <span id="pinned-by" class="pin-by">Pinned</span>
+        </div>
+        <div class="pin-body">
+          <span id="pinned-avatar" class="pin-avatar">S</span>
+          <div class="pin-content">
+            <span id="pinned-user" class="pinned-user"></span>
+            <span id="pinned-text" class="pinned-text"></span>
+          </div>
+        </div>
       </div>
 
       <!-- Chat Feed -->

@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeDedupeKey, repairJsonText, isMessageSafe, PackManager } from '../server/packs.js';
 import { inferEmoteMoods, EmoteManager } from '../server/emotes.js';
-import { detectVoiceIntentLocal } from '../server/listener.js';
+import { detectVoiceIntentLocal, extractChoiceOptions, extractChoicePair, extractStageCommand, normalizeSpeechTranscript, passesContextFilters, sanitizeAiLines } from '../server/listener.js';
 import { ChatEngine } from '../server/engine.js';
+import { generateColabDatasetJsonl, generateColabNotebookJson } from '../server/colab-export.js';
 
 describe('Pack Importer & Safety', () => {
   it('strips markdown fences and repairs trailing commas', () => {
@@ -67,6 +68,57 @@ describe('Voice Listener Intent Detection', () => {
     expect(res.mood).toBe('gaslight');
     expect(res.messages.some((m) => /muted|audio/i.test(m))).toBe(true);
   });
+
+  it('extracts A vs B choices like yellow or pink and left path or right path', () => {
+    expect(extractChoicePair('Should I pick yellow or pink right here?')).toEqual(['yellow', 'pink']);
+    expect(extractChoicePair('Wait left path or right path?')).toEqual(['left path', 'right path']);
+    const res = detectVoiceIntentLocal('Guys yellow or pink color?', 'Streamer');
+    expect(res.debateSplit).toBe(true);
+    expect(res.pollOptions).toEqual(['YELLOW', 'PINK']);
+    expect(res.messages.some((m) => /yellow/i.test(m))).toBe(true);
+    expect(res.messages.some((m) => /pink/i.test(m))).toBe(true);
+  });
+
+  it('detects stage commands 0-10 and Q&A listening prompts', () => {
+    expect(extractStageCommand('stage zero')).toBe(0);
+    expect(extractStageCommand('Stage 8 right now')).toBe(8);
+    const stageRes = detectVoiceIntentLocal('Set stage 9', 'Streamer');
+    expect(stageRes.targetStage).toBe(9);
+
+    const qaRes = detectVoiceIntentLocal('I am listening to chat, going to answer a few questions', 'Streamer');
+    expect(qaRes.detectedIntent).toBe('qa_burst');
+    expect(qaRes.mood).toBe('questions');
+    expect(qaRes.messages.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('filters fake headphone questions and unwanted other-streamer mentions', () => {
+    const strictSettings = {
+      wearingHeadphones: false,
+      hasCamera: true,
+      blockOtherStreamers: true,
+      blockedTerms: '',
+      streamTopic: 'Coding stream'
+    };
+    expect(passesContextFilters('what headphones are u using', strictSettings)).toBe(false);
+    expect(passesContextFilters('ask about iso speed rn', strictSettings)).toBe(false);
+    expect(passesContextFilters('what game next?', strictSettings)).toBe(true);
+    expect(passesContextFilters('what headphones are u using', { ...strictSettings, wearingHeadphones: true })).toBe(true);
+  });
+});
+
+describe('Colab Export & Stage Scaling', () => {
+  it('generates valid Colab notebook JSON and non-empty JSONL dataset', () => {
+    const packs = new PackManager();
+    const jsonl = generateColabDatasetJsonl(packs, 'Streamer');
+    const lines = jsonl.trim().split('\n');
+    expect(lines.length).toBeGreaterThanOrEqual(6);
+    const first = JSON.parse(lines[0]);
+    expect(Array.isArray(first.messages)).toBe(true);
+
+    const nb = JSON.parse(generateColabNotebookJson());
+    expect(nb.nbformat).toBe(4);
+    expect(nb.cells.length).toBeGreaterThanOrEqual(5);
+  });
 });
 
 describe('NPC Chat Engine', () => {
@@ -104,5 +156,34 @@ describe('NPC Chat Engine', () => {
     expect(fastAvg / 30).toBeLessThan(slowAvg / 30);
     slowEngine.destroy();
     fastEngine.destroy();
+  });
+
+  it('blocks line1 placeholders, Chad-Chad-Chad spam, and normalizes chad->chat', () => {
+    expect(normalizeSpeechTranscript('Gg, Chad, how many speak Tamil?')).toBe('Gg, chat, how many speak Tamil?');
+    expect(normalizeSpeechTranscript('Come on chat w is in chat')).toBe('Come on chat Ws in chat');
+    expect(extractChoiceOptions('should I play valo, minecraft, or cs2?')).toEqual(['valo', 'minecraft', 'cs2']);
+    expect(extractChoiceOptions('vote for santosh or do you guys vote for donald trump?')).toEqual([
+      'santosh',
+      'donald trump'
+    ]);
+    const engine = new ChatEngine(new PackManager(), new EmoteManager(), { running: false });
+    const cleaned = sanitizeAiLines(
+      [
+        'line1',
+        'line2',
+        'Chad, Chad, Chad, are you a fake?',
+        'Are you a robot?',
+        'Are you a real person?',
+        'wait that actually works',
+        'nah bro cooked'
+      ],
+      engine.getSettings()
+    );
+    expect(cleaned).not.toContain('line1');
+    expect(cleaned).not.toContain('line2');
+    expect(cleaned.some((m) => m.includes('Chad, Chad, Chad'))).toBe(false);
+    expect(cleaned.filter((m) => m.startsWith('Are you'))).toHaveLength(1);
+    expect(cleaned).toContain('wait that actually works');
+    engine.destroy();
   });
 });

@@ -349,6 +349,12 @@ body {
   font-size: 12px;
 }
 
+.btn-xs {
+  padding: 4px 9px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
 /* ==================== CONTENT GRID (Workspace + Preview) ==================== */
 .content-grid {
   flex: 1;
@@ -625,6 +631,89 @@ input[type='range']::-webkit-slider-thumb {
 
 input[type='range']::-webkit-slider-thumb:hover {
   transform: scale(1.18);
+}
+
+/* ==================== STAGE 0-10 & FILTER STRIP ==================== */
+.stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  flex-wrap: wrap;
+}
+
+.stage-left,
+.stage-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stage-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+}
+
+.stage-pills {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.stage-pill {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.stage-pill:hover {
+  color: var(--white);
+  background: var(--surface-3);
+}
+
+.stage-pill.active {
+  background: var(--white);
+  color: var(--black);
+  border-color: var(--white);
+}
+
+.stage-filter-select {
+  width: auto !important;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  height: 27px;
+  border-radius: 6px !important;
+}
+
+body.stealth-hints .pad-key {
+  display: none !important;
+}
+
+body.stealth-hints .pad-card.fired {
+  border-color: var(--border) !important;
+  box-shadow: none !important;
+  transform: none !important;
 }
 
 /* ==================== 4x2 MONOCHROME REACTION PADS (Concept B + C) ==================== */
@@ -929,6 +1018,77 @@ input[type='range']::-webkit-slider-thumb:hover {
   color: var(--text-2);
 }
 
+.swarm-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.model-chip.active {
+  background: #ffffff;
+  color: #09090b;
+  border-color: #ffffff;
+}
+
+.ai-telemetry-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ai-telemetry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mono-sm {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ai-meter-track {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ai-meter-fill {
+  height: 100%;
+  background: #ffffff;
+  transition: width 0.35s ease;
+}
+
+.advanced-fold {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+
+.advanced-fold summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  user-select: none;
+}
+
+.advanced-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
 .preview-dots {
   display: flex;
   gap: 5px;
@@ -1145,6 +1305,61 @@ textarea {
   width: 0%;
   background: var(--white);
   transition: width 60ms linear;
+}
+
+.preset-model-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.model-chip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.model-chip:hover {
+  border-color: var(--white);
+  color: var(--white);
+  background: var(--surface-3);
+}
+
+.qa-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.qa-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.qa-item-user {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.qa-item-text {
+  color: var(--white);
 }
 
 /* Emote Grid */

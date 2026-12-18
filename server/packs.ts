@@ -20,6 +20,7 @@ const VALID_MOODS: Mood[] = [
 
 const UNSAFE_PATTERNS = [
   /\b(kys|kill yourself)\b/i,
+  /\b(porn|hentai|nsfw|onlyfans|nudes|sex|fuck|bitch|slut|whore)\b/i,
   /\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/, // phone numbers
   /https?:\/\/\S+/i // raw links
 ];

@@ -7,12 +7,16 @@ import type { EngineSettings, Mood, ServerWsEvent, TimelineEvent } from '../shar
 import { EmoteManager } from './emotes.js';
 import { PackManager, buildByoAiPrompt } from './packs.js';
 import { ChatEngine } from './engine.js';
-import { generateVoiceReaction } from './listener.js';
+import { generateVoiceReaction, pingLocalAi } from './listener.js';
+import { localStt } from './stt.js';
+import { generateColabDatasetJsonl, generateColabNotebookJson } from './colab-export.js';
+import { GlobalHotkeyBridge, DEFAULT_HOTKEY_BINDINGS } from './hotkeys.js';
 import { getDataRoot, getSeaAssetBuffer, isSeaBinary } from './paths.js';
 
 const PORT = Number(process.env.PORT || 7777);
 const HOST = '127.0.0.1';
 const CONFIG_FILE = path.join(getDataRoot(), 'config.json');
+const HOTKEYS_FILE = path.join(getDataRoot(), 'hotkeys.json');
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
 
 const STATIC_MIME: Record<string, string> = {
@@ -121,6 +125,24 @@ function saveConfig(settings: EngineSettings): void {
   }
 }
 
+async function readBinaryBody(req: http.IncomingMessage, maxBytes = 6 * 1024 * 1024): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('Audio body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let data = '';
@@ -157,16 +179,60 @@ function isLocalOrigin(origin?: string): boolean {
   return /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin);
 }
 
+function loadSavedHotkeys(): Record<string, string> {
+  try {
+    if (fs.existsSync(HOTKEYS_FILE)) {
+      return { ...DEFAULT_HOTKEY_BINDINGS, ...JSON.parse(fs.readFileSync(HOTKEYS_FILE, 'utf8')) };
+    }
+  } catch {
+    // ignore
+  }
+  return { ...DEFAULT_HOTKEY_BINDINGS };
+}
+
+function saveHotkeys(bindings: Record<string, string>): void {
+  try {
+    fs.mkdirSync(path.dirname(HOTKEYS_FILE), { recursive: true });
+    fs.writeFileSync(HOTKEYS_FILE, JSON.stringify(bindings, null, 2), 'utf8');
+  } catch {
+    // ignore
+  }
+}
+
 async function bootstrap() {
   const emotes = new EmoteManager();
   const packs = new PackManager();
   const engine = new ChatEngine(packs, emotes, loadSavedConfig());
+  const globalKeys = new GlobalHotkeyBridge();
+  globalKeys.setBindings(loadSavedHotkeys());
+  globalKeys.setEnabled(engine.getSettings().globalHotkeysEnabled !== false);
 
-  // Seed 7TV animated emotes automatically on first run if catalog is empty
+  globalKeys.on('hotkey', (action: string) => {
+    if (action.startsWith('stage_')) {
+      const stageNum = Number(action.replace('stage_', ''));
+      if (!Number.isNaN(stageNum)) engine.setStage(stageNum);
+      return;
+    }
+    if (['hype', 'fail', 'funny', 'chaos', 'gaslight', 'ambient', 'questions'].includes(action)) {
+      engine.triggerMoodWave(action as Mood, 9500);
+    } else if (action === 'stream_start') {
+      engine.triggerStreamStart();
+    } else if (action === 'debate') {
+      engine.triggerDebate('Should he actually do it?', ['YES DO IT', 'NOOO DONT']);
+    } else if (action === 'pause_reading') {
+      engine.triggerReadingPause(5500);
+    } else if (action === 'qa_burst') {
+      void engine.triggerQaBurst();
+    } else if (action === 'unpin') {
+      engine.setPinnedMessage(null);
+    }
+  });
+
+  // Seed 1000+ 7TV animated emotes & stickers automatically on first run if catalog is empty
   if (emotes.count() === 0) {
-    console.log('[PeakChat] Empty emote catalog — fetching starter 7TV animated pack...');
+    console.log('[PeakChat] Empty emote catalog — fetching Top 1000 animated 7TV emotes & stickers...');
     emotes
-      .importPreset('xqc_speed')
+      .importPreset('top1000')
       .then((res) => {
         console.log(`[PeakChat] Loaded ${res.total} animated 7TV emotes!`);
         engine.refreshData();
@@ -252,7 +318,64 @@ async function bootstrap() {
           const body = (await readJsonBody(req)) as Partial<EngineSettings>;
           const state = engine.updateSettings(body);
           saveConfig(state.settings);
+          globalKeys.setEnabled(state.settings.globalHotkeysEnabled !== false);
           sendJson(res, 200, state);
+          return;
+        }
+
+        if (method === 'GET' && pathname === '/api/hotkeys') {
+          sendJson(res, 200, { bindings: globalKeys.getBindings(), enabled: engine.getSettings().globalHotkeysEnabled });
+          return;
+        }
+
+        if (method === 'POST' && pathname === '/api/hotkeys') {
+          const body = await readJsonBody(req);
+          if (body.bindings && typeof body.bindings === 'object') {
+            const cleanBindings: Record<string, string> = {};
+            for (const [k, v] of Object.entries(body.bindings as Record<string, unknown>)) {
+              if (typeof v === 'string' && v.trim()) cleanBindings[k] = v.trim();
+            }
+            const merged = { ...DEFAULT_HOTKEY_BINDINGS, ...cleanBindings };
+            saveHotkeys(merged);
+            globalKeys.setBindings(merged);
+          }
+          sendJson(res, 200, { ok: true, bindings: globalKeys.getBindings() });
+          return;
+        }
+
+        // Local AI health check + VRAM warmup (keep_alive: -1)
+        if (method === 'GET' && pathname === '/api/ai/ping') {
+          const probe = await pingLocalAi(engine.getSettings(), false);
+          engine.setAiProbeStatus(probe.ok, probe.warmed, probe.error || '');
+          sendJson(res, 200, probe);
+          return;
+        }
+
+        if (method === 'POST' && pathname === '/api/ai/warm') {
+          const probe = await pingLocalAi(engine.getSettings(), true);
+          engine.setAiProbeStatus(probe.ok, probe.warmed, probe.error || '');
+          sendJson(res, 200, probe);
+          return;
+        }
+
+        if (method === 'GET' && pathname === '/api/ai/colab-notebook') {
+          const baseModel = url.searchParams.get('model') || 'unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit';
+          const nbJson = generateColabNotebookJson(baseModel);
+          res.writeHead(200, {
+            'Content-Type': 'application/x-ipynb+json; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="peakchat_qlora_colab.ipynb"'
+          });
+          res.end(nbJson);
+          return;
+        }
+
+        if (method === 'GET' && pathname === '/api/ai/dataset') {
+          const jsonl = generateColabDatasetJsonl(packs, engine.getSettings().streamerName);
+          res.writeHead(200, {
+            'Content-Type': 'application/x-ndjson; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="peakchat_dataset.jsonl"'
+          });
+          res.end(jsonl);
           return;
         }
 
@@ -291,10 +414,17 @@ async function bootstrap() {
             );
           } else if (action === 'pin') {
             engine.setPinnedMessage(body.text ? String(body.text) : null, body.user ? String(body.user) : undefined);
+          } else if (action === 'unpin') {
+            engine.setPinnedMessage(null);
           } else if (action === 'pause_reading') {
             engine.triggerReadingPause(Number(body.durationMs) || 5500);
           } else if (action === 'loud_mic') {
             engine.triggerLoudMicSpike();
+          } else if (action === 'qa_burst') {
+            void engine.triggerQaBurst();
+          } else if (action === 'stage') {
+            const st = Number(body.stage);
+            if (!Number.isNaN(st)) engine.setStage(st);
           } else if (action === 'clear') {
             engine.clearChat();
           } else if (action === 'timeline' && Array.isArray(body.events)) {
@@ -308,18 +438,55 @@ async function bootstrap() {
           return;
         }
 
+        // Offline Local Whisper STT endpoints
+        if (method === 'GET' && pathname === '/api/voice/stt-status') {
+          sendJson(res, 200, localStt.getStatus());
+          return;
+        }
+
+        if (method === 'POST' && pathname === '/api/voice/stt-warm') {
+          const status = await localStt.ensureStarted();
+          sendJson(res, 200, status);
+          return;
+        }
+
+        if (method === 'POST' && pathname === '/api/voice/transcribe') {
+          const audioBuf = await readBinaryBody(req);
+          if (audioBuf.length < 44) {
+            sendJson(res, 400, { error: 'Empty audio buffer' });
+            return;
+          }
+          const result = await localStt.transcribeWav(audioBuf);
+          sendJson(res, 200, result);
+          return;
+        }
+
         // Live Voice Listener reaction endpoint
         if (method === 'POST' && pathname === '/api/voice/react') {
           const body = await readJsonBody(req);
           const transcript = String(body.transcript || '').trim();
-          const reaction = await generateVoiceReaction(transcript, engine.getSettings());
-          engine.injectLiveWave({
-            mood: reaction.mood,
-            messages: reaction.messages,
-            debateSplit: reaction.debateSplit,
-            pollQuestion: reaction.pollQuestion,
-            pollOptions: reaction.pollOptions
+          const mode = body.mode === 'ambient' ? 'ambient' : 'focus';
+          engine.recordSpeech(transcript);
+          const reaction = await generateVoiceReaction(transcript, engine.getSettings(), {
+            ...engine.getAiContext(),
+            mode
           });
+          if (reaction.targetStage !== undefined) {
+            engine.setStage(reaction.targetStage);
+          }
+          if (reaction.detectedIntent === 'qa_burst' && reaction.source === 'local-rules') {
+            void engine.triggerQaBurst();
+          } else {
+            engine.injectLiveWave({
+              mood: reaction.mood,
+              messages: reaction.messages,
+              debateSplit: reaction.debateSplit,
+              pollQuestion: reaction.pollQuestion,
+              pollOptions: reaction.pollOptions,
+              pinText: reaction.pinText,
+              mode
+            });
+          }
           sendJson(res, 200, reaction);
           return;
         }
@@ -536,6 +703,20 @@ async function bootstrap() {
   engine.on('heart', (color) => broadcast({ type: 'heart', color }));
 
   engine.start();
+
+  const shutdown = () => {
+    globalKeys.stop();
+    localStt.stop();
+    engine.destroy();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+  process.on('exit', () => {
+    globalKeys.stop();
+    localStt.stop();
+    engine.destroy();
+  });
 
   server.listen(PORT, HOST, () => {
     console.log('');

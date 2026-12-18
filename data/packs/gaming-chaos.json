@@ -45,14 +45,19 @@
       "anyone else watching from bed",
       "bro look at chat",
       "read chat bro",
-      "w haircut",
+      "clean setup today",
       "who asked",
       "valid",
       "type shi",
       "actually true",
       "real",
       "no shot",
-      "wait what happened"
+      "wait what happened",
+      "he really locked in mid-sentence",
+      "chat pacing is clean today",
+      "my friend put me onto this stream",
+      "ok why did that sound kinda deep",
+      "wait rewind what did he just say"
     ],
     "hype": [
       { "text": "W", "echo": [4, 12] },
@@ -106,8 +111,14 @@
       "how long is stream today",
       "did u eat yet",
       "who is winning",
-      "how old are u",
-      "pc specs?"
+      "pc specs?",
+      "do u prefer solo grind or playing with friends",
+      "whats the hardest boss or challenge u ever beat",
+      "if u weren't live right now what would u be doing",
+      "controller or mouse and keyboard for life?",
+      "whats an unpopular food combo you swear by",
+      "would u rather have unlimited luck or 200 IQ",
+      "what was ur first PC or console ever"
     ],
     "debate_yes": [
       { "text": "YES", "echo": [4, 9] },

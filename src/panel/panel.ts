@@ -1,4 +1,27 @@
-import type { ChatPack, EmoteEntry, Mood, OverlayState, PlatformSkin, ServerWsEvent } from '../../shared/types.js';
+import type {
+  AiDirectorMode,
+  ChatPack,
+  EmoteEntry,
+  Mood,
+  OverlayState,
+  PlatformSkin,
+  ServerWsEvent,
+  StageFilterMode
+} from '../../shared/types.js';
+
+const STAGE_NAMES = [
+  'GHOST / PRE-LIVE',
+  'CHILL ARRIVAL',
+  'COZY HANGOUT',
+  'CONVERSATIONAL',
+  'Q&A FOCUS',
+  'LOCKED IN',
+  'SPICY BANTER',
+  'POP OFF',
+  'CLIP FARM',
+  'VIRAL CHAOS',
+  'PEAK OVERDRIVE'
+];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -178,13 +201,86 @@ function syncUiFromState(state: OverlayState) {
   $<HTMLInputElement>('chk-multi').checked = Boolean(s.multistreamBadges);
   $<HTMLInputElement>('chk-safe').checked = s.safeMode;
 
+  const stageIdx = Math.max(0, Math.min(10, Math.round(s.stage ?? 5)));
+  document.querySelectorAll<HTMLButtonElement>('.stage-pill').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.stage) === stageIdx);
+  });
+  $('stage-label').textContent = STAGE_NAMES[stageIdx] || 'LOCKED IN';
+  $<HTMLSelectElement>('sel-stage-filter').value = s.stageFilter || 'all';
+
+  const stealth = Boolean(s.hideShortcutHints);
+  document.body.classList.toggle('stealth-hints', stealth);
+  $('btn-stealth-hints').textContent = stealth ? 'Show Keys' : 'Hide Keys';
+  $<HTMLInputElement>('chk-stealth-hints').checked = stealth;
+  $<HTMLInputElement>('chk-global-hotkeys').checked = s.globalHotkeysEnabled !== false;
+
+  $<HTMLInputElement>('inp-name-rate').value = String(s.nameMentionRate ?? 0.08);
+  $('val-name-rate').textContent = `${Math.round((s.nameMentionRate ?? 0.08) * 100)}%`;
+  $<HTMLInputElement>('chk-headphones').checked = Boolean(s.wearingHeadphones);
+  $<HTMLInputElement>('chk-camera').checked = s.hasCamera !== false;
+  $<HTMLInputElement>('chk-block-streamers').checked = s.blockOtherStreamers !== false;
+  if (document.activeElement !== $('inp-blocked-terms')) {
+    $<HTMLInputElement>('inp-blocked-terms').value = s.blockedTerms || '';
+  }
+
+  $<HTMLSelectElement>('sel-ai-mode').value = s.aiMode || 'hybrid';
+  const swarmLvl = String(s.aiSwarmLevel ?? 2);
+  document.querySelectorAll<HTMLElement>('#ai-swarm-pills .model-chip').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.swarm === swarmLvl);
+  });
+  if (document.activeElement !== $('inp-stream-topic')) {
+    $<HTMLInputElement>('inp-stream-topic').value = s.streamTopic || '';
+  }
   $<HTMLInputElement>('chk-llm').checked = s.llmEnabled;
   if (document.activeElement !== $('inp-llm-url')) $<HTMLInputElement>('inp-llm-url').value = s.llmEndpoint;
   if (document.activeElement !== $('inp-llm-model')) $<HTMLInputElement>('inp-llm-model').value = s.llmModel;
 
+  const phaseEl = $('ai-phase-pill');
+  if (state.aiStatus) {
+    if (state.aiStatus.phase === 'ai_live') {
+      phaseEl.textContent = `AI LIVE (${state.aiStatus.generatedCount})`;
+      phaseEl.classList.add('on');
+    } else if (state.aiStatus.phase === 'pack_warmup') {
+      phaseEl.textContent = 'AI WARMUP';
+      phaseEl.classList.remove('on');
+    } else {
+      phaseEl.textContent = 'RULES ENGINE';
+      phaseEl.classList.remove('on');
+    }
+    const aiPct = state.aiStatus.aiPercent ?? 0;
+    const packPct = Math.max(0, 100 - aiPct);
+    $('ai-mix-label').textContent = `AI: ${aiPct}% · Pack: ${packPct}%`;
+    $('ai-meter-fill').style.width = `${aiPct}%`;
+    $('ai-speed-label').textContent = `${(state.aiStatus.aiMsgsPerSec ?? 0).toFixed(1)} AI msg/s · ${(state.aiStatus.modelTps ?? 0).toFixed(1)} tok/s · Queue: ${state.aiStatus.queueDepth ?? 0}`;
+  }
+
+  const qaList = $('qa-queue-list');
+  if (qaList && Array.isArray(state.recentQuestions)) {
+    qaList.textContent = '';
+    if (state.recentQuestions.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'muted small';
+      empty.textContent = 'Waiting for direct questions from chat...';
+      qaList.appendChild(empty);
+    } else {
+      for (const q of state.recentQuestions) {
+        const item = document.createElement('div');
+        item.className = 'qa-item';
+        const userSpan = document.createElement('span');
+        userSpan.className = 'qa-item-user';
+        userSpan.textContent = q.user;
+        const textSpan = document.createElement('span');
+        textSpan.className = 'qa-item-text';
+        textSpan.textContent = q.text;
+        item.append(userSpan, textSpan);
+        qaList.appendChild(item);
+      }
+    }
+  }
+
   if (!micActive) {
     $('dock-mic-status').textContent = s.llmEnabled
-      ? `Standby · Local ${s.llmModel} Ready`
+      ? `Standby · ${s.aiMode.toUpperCase()} (${s.llmModel})`
       : 'Standby · Click switch to listen';
   }
 }
@@ -333,6 +429,58 @@ $('chk-multi').addEventListener('change', (e) => {
 $('chk-safe').addEventListener('change', (e) => {
   patchSettings({ safeMode: (e.target as HTMLInputElement).checked });
 });
+$('sel-stage-filter').addEventListener('change', (e) => {
+  patchSettings({ stageFilter: (e.target as HTMLSelectElement).value as StageFilterMode });
+});
+$('btn-qa-burst').addEventListener('click', () => fireTrigger('qa_burst'));
+$('btn-voice-qa').addEventListener('click', () => fireTrigger('qa_burst'));
+$('btn-stealth-hints').addEventListener('click', () => {
+  patchSettings({ hideShortcutHints: !(currentState?.settings.hideShortcutHints ?? false) });
+});
+$('chk-stealth-hints').addEventListener('change', (e) => {
+  patchSettings({ hideShortcutHints: (e.target as HTMLInputElement).checked });
+});
+$('chk-global-hotkeys').addEventListener('change', (e) => {
+  patchSettings({ globalHotkeysEnabled: (e.target as HTMLInputElement).checked });
+});
+$('inp-name-rate').addEventListener('input', (e) => {
+  const v = Number((e.target as HTMLInputElement).value);
+  $('val-name-rate').textContent = `${Math.round(v * 100)}%`;
+  patchSettings({ nameMentionRate: v }, false);
+});
+$('chk-headphones').addEventListener('change', (e) => {
+  patchSettings({ wearingHeadphones: (e.target as HTMLInputElement).checked });
+});
+$('chk-camera').addEventListener('change', (e) => {
+  patchSettings({ hasCamera: (e.target as HTMLInputElement).checked });
+});
+$('chk-block-streamers').addEventListener('change', (e) => {
+  patchSettings({ blockOtherStreamers: (e.target as HTMLInputElement).checked });
+});
+$('inp-blocked-terms').addEventListener('change', (e) => {
+  patchSettings({ blockedTerms: (e.target as HTMLInputElement).value.trim() });
+});
+$('sel-ai-mode').addEventListener('change', (e) => {
+  patchSettings({ aiMode: (e.target as HTMLSelectElement).value as AiDirectorMode });
+});
+$('inp-stream-topic').addEventListener('change', (e) => {
+  patchSettings({ streamTopic: (e.target as HTMLInputElement).value.trim() || 'Live Stream' });
+});
+
+document.querySelectorAll<HTMLButtonElement>('.stage-pill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const st = Number(btn.dataset.stage ?? 5);
+    fireTrigger('stage', { stage: st });
+  });
+});
+
+document.querySelectorAll<HTMLButtonElement>('.model-chip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const model = btn.dataset.model || 'qwen2.5:1.5b';
+    $<HTMLInputElement>('inp-llm-model').value = model;
+    patchSettings({ llmModel: model });
+  });
+});
 
 // ==================== TRIGGERS & VISUAL FLASH ====================
 function flashPad(action: string) {
@@ -369,6 +517,10 @@ $('btn-poll').addEventListener('click', () => {
 $('btn-giftsub').addEventListener('click', () => fireTrigger('gift_sub', { count: 10 }));
 $('btn-raid').addEventListener('click', () => fireTrigger('raid', { from: 'chat_raiders', count: 142 }));
 
+$('btn-unpin-quick').addEventListener('click', () => {
+  fireTrigger('unpin');
+});
+
 $('btn-pin').addEventListener('click', () => {
   fireTrigger('pin', { text: $<HTMLInputElement>('inp-pin').value.trim() });
 });
@@ -399,7 +551,8 @@ const HOTKEY_ACTIONS: HotkeyActionDef[] = [
   { action: 'chaos', label: 'Chaos', defaultCombo: 'Numpad5' },
   { action: 'debate', label: 'Debate', defaultCombo: 'Numpad6' },
   { action: 'gaslight', label: 'Gaslight', defaultCombo: 'Numpad7' },
-  { action: 'pause_reading', label: 'Read Pause', defaultCombo: 'Numpad8' }
+  { action: 'pause_reading', label: 'Read Pause', defaultCombo: 'Numpad8' },
+  { action: 'qa_burst', label: 'Q&A Burst', defaultCombo: 'Numpad9' }
 ];
 
 const HOTKEY_STORAGE_KEY = 'peakchat_hotkeys_v1';
@@ -425,6 +578,7 @@ function saveBindings() {
     // ignore
   }
   syncPadKeyBadges();
+  api('/api/hotkeys', { method: 'POST', body: JSON.stringify({ bindings: keyBindings }) }).catch(() => {});
 }
 
 function formatKeyBadge(combo: string): string {
@@ -511,8 +665,31 @@ window.addEventListener('keydown', (e) => {
   const tag = (e.target as HTMLElement)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
+  if (e.code === 'KeyU' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    fireTrigger('unpin');
+    return;
+  }
+
   const combo = eventToCombo(e);
   if (!combo) return;
+
+  // Avoid double firing when Windows system-wide hotkey listener handles it globally
+  if (currentState?.settings.globalHotkeysEnabled && navigator.userAgent.includes('Windows')) {
+    return;
+  }
+
+  const stageMatch = combo.match(/^Control\+Shift\+Digit(\d)$/);
+  if (stageMatch) {
+    e.preventDefault();
+    fireTrigger('stage', { stage: Number(stageMatch[1]) });
+    return;
+  }
+  if (combo === 'Control+Shift+Equal') {
+    e.preventDefault();
+    fireTrigger('stage', { stage: 10 });
+    return;
+  }
 
   for (const [action, bound] of Object.entries(keyBindings)) {
     if (bound === combo) {
@@ -582,31 +759,218 @@ let lastLoudSpike = 0;
 let interimFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let lastSentTranscript = '';
 let lastSentAt = 0;
+let localMicCleanup: (() => void) | null = null;
+let activeSttLabel = '';
+let cueFocusActive = false;
+let cueWasAmbient = false;
+let lastAmbientReactAt = 0;
+const AMBIENT_COOLDOWN_MS = 18000;
 
 function stopMicVisualizer() {
+  localMicCleanup?.();
+  localMicCleanup = null;
   micVizStream?.getTracks().forEach((t) => t.stop());
   micVizStream = null;
   document.querySelectorAll<HTMLElement>('#dock-waveform span').forEach((s) => {
     s.style.height = '';
   });
+  if (!loudActive) {
+    $('vol-meter-bar').style.width = '0%';
+  }
 }
 
-async function startMicVisualizer() {
+function downsampleTo16k(input: Float32Array, inputRate: number): Int16Array {
+  if (inputRate === 16000) {
+    const out = new Int16Array(input.length);
+    for (let i = 0; i < input.length; i++) {
+      const s = Math.max(-1, Math.min(1, input[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+  const ratio = inputRate / 16000;
+  const outLen = Math.max(1, Math.floor(input.length / ratio));
+  const out = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(input.length, Math.floor((i + 1) * ratio));
+    let acc = 0;
+    let count = 0;
+    for (let j = start; j < end; j++) {
+      acc += input[j];
+      count++;
+    }
+    const sample = count > 0 ? acc / count : input[start] || 0;
+    const clamped = Math.max(-1, Math.min(1, sample));
+    out[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+  }
+  return out;
+}
+
+function encodeWav16k(pcm16: Int16Array): ArrayBuffer {
+  const buf = new ArrayBuffer(44 + pcm16.length * 2);
+  const view = new DataView(buf);
+  const writeStr = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + pcm16.length * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 16000, true);
+  view.setUint32(28, 32000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, pcm16.length * 2, true);
+  let off = 44;
+  for (let i = 0; i < pcm16.length; i++, off += 2) {
+    view.setInt16(off, pcm16[i], true);
+  }
+  return buf;
+}
+
+async function startMicVisualizer(enableVad = false) {
   try {
     if (!micVizStream) {
-      micVizStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micVizStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
     }
     const ctx = new AudioContext();
     const src = ctx.createMediaStreamSource(micVizStream);
     const analyser = ctx.createAnalyser();
-    analyser.fftSize = 128;
+    analyser.fftSize = 256;
     src.connect(analyser);
     const buf = new Uint8Array(analyser.frequencyBinCount);
     const bars = Array.from(document.querySelectorAll<HTMLElement>('#dock-waveform span'));
 
+    let proc: ScriptProcessorNode | null = null;
+    let silentGain: GainNode | null = null;
+
+    if (enableVad) {
+      proc = ctx.createScriptProcessor(4096, 1, 1);
+      silentGain = ctx.createGain();
+      silentGain.gain.value = 0;
+      src.connect(proc);
+      proc.connect(silentGain);
+      silentGain.connect(ctx.destination);
+
+      const preRoll: Float32Array[] = [];
+      let speechChunks: Float32Array[] = [];
+      let speaking = false;
+      let speechStartedAt = 0;
+      let lastSpeechAt = 0;
+      let transcribing = false;
+
+      const flushUtterance = async (chunks: Float32Array[]) => {
+        if (transcribing || !chunks.length) return;
+        transcribing = true;
+        try {
+          let total = 0;
+          for (const c of chunks) total += c.length;
+          const merged = new Float32Array(total);
+          let pos = 0;
+          for (const c of chunks) {
+            merged.set(c, pos);
+            pos += c.length;
+          }
+          const wav = encodeWav16k(downsampleTo16k(merged, ctx.sampleRate));
+          $('dock-mic-status').textContent = `Transcribing (${activeSttLabel || 'Local STT'})...`;
+          const res = await fetch('/api/voice/transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'audio/wav' },
+            body: wav
+          });
+          if (res.ok) {
+            const data = (await res.json()) as { text?: string; latencyMs?: number };
+            const text = (data.text || '').trim();
+            const cleanWord = text.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+            if (cleanWord.length >= 2 && cleanWord !== 'you' && cleanWord !== 'thank you') {
+              const mode: 'ambient' | 'focus' = cueFocusActive ? 'focus' : 'ambient';
+              if (mode === 'ambient' && Date.now() - lastAmbientReactAt < AMBIENT_COOLDOWN_MS) {
+                $('last-transcript').textContent = `"${text}"`;
+                $('last-reaction-meta').textContent = `Heard quietly (ambient cooldown) — click "Cue: React To Me Now" for instant reply`;
+                if (micActive) $('dock-mic-status').textContent = `Ambient · ${activeSttLabel}`;
+              } else {
+                if (mode === 'ambient') lastAmbientReactAt = Date.now();
+                await sendVoiceTranscript(text, mode);
+                if (cueFocusActive) {
+                  cueFocusActive = false;
+                  if (!cueWasAmbient && micActive) {
+                    micActive = false;
+                    stopMicVisualizer();
+                    syncMicUi('Cue reacted · Standby');
+                  } else {
+                    syncMicUi();
+                  }
+                }
+              }
+            } else if (micActive) {
+              $('dock-mic-status').textContent = `${cueFocusActive ? 'Cue Ready' : 'Ambient'} · ${activeSttLabel || 'Local STT'}`;
+            }
+          }
+        } catch {
+          // ignore transient chunk errors
+        } finally {
+          transcribing = false;
+        }
+      };
+
+      proc.onaudioprocess = (ev) => {
+        if (!micActive) return;
+        const input = ev.inputBuffer.getChannelData(0);
+        const copy = new Float32Array(input.length);
+        copy.set(input);
+
+        let sum = 0;
+        for (let i = 0; i < copy.length; i++) sum += copy[i] * copy[i];
+        const rms = Math.sqrt(sum / copy.length);
+        const now = Date.now();
+
+        if (!speaking) {
+          preRoll.push(copy);
+          if (preRoll.length > 4) preRoll.shift();
+          if (rms > 0.022) {
+            speaking = true;
+            speechStartedAt = now;
+            lastSpeechAt = now;
+            speechChunks = [...preRoll];
+            $('last-transcript').textContent = 'Listening (hearing voice)...';
+            $('dock-mic-status').textContent = 'Hearing voice...';
+          }
+        } else {
+          speechChunks.push(copy);
+          if (rms > 0.016) {
+            lastSpeechAt = now;
+          }
+          const silenceMs = now - lastSpeechAt;
+          const durMs = now - speechStartedAt;
+          if ((silenceMs > 680 && durMs > 350) || durMs > 6500) {
+            const toSend = speechChunks;
+            speechChunks = [];
+            speaking = false;
+            void flushUtterance(toSend);
+          }
+        }
+      };
+    }
+
+    localMicCleanup = () => {
+      try {
+        proc?.disconnect();
+        silentGain?.disconnect();
+        ctx.close().catch(() => {});
+      } catch {
+        // ignore
+      }
+    };
+
     const renderBars = () => {
       if (!micActive) {
-        ctx.close().catch(() => {});
         stopMicVisualizer();
         return;
       }
@@ -618,6 +982,10 @@ async function startMicVisualizer() {
       }
       const rms = Math.sqrt(sum / buf.length);
       const level = Math.min(1, rms * 6.5);
+      const pct = Math.min(100, Math.round(rms * 340));
+      if (!loudActive) {
+        $('vol-meter-bar').style.width = `${pct}%`;
+      }
       bars.forEach((bar, idx) => {
         const shape = 1 - Math.abs(idx - (bars.length - 1) / 2) / (bars.length * 0.7);
         const h = Math.round(4 + level * 18 * Math.max(0.25, shape) * (0.7 + ((idx % 3) * 0.2)));
@@ -627,15 +995,20 @@ async function startMicVisualizer() {
       requestAnimationFrame(renderBars);
     };
     renderBars();
-  } catch {
-    // Visualizer is optional; SpeechRecognition error handler reports mic issues
+  } catch (err) {
+    $('last-reaction-meta').textContent = `Mic access failed: ${(err as Error).message}`;
+    $('dock-mic-status').textContent = `Mic blocked: ${(err as Error).message}`;
   }
 }
 
 function syncMicUi(customStatus?: string) {
-  $('voice-status').textContent = micActive ? 'LISTENING' : 'OFF';
+  $('voice-status').textContent = cueFocusActive ? 'CUE FOCUS' : micActive ? 'AMBIENT' : 'OFF';
   $('voice-status').classList.toggle('on', micActive);
-  $('btn-mic-toggle').textContent = micActive ? 'Stop Mic Listener' : 'Start Live Mic Listener';
+  $('btn-mic-toggle').textContent = micActive && !cueFocusActive ? 'Stop Ambient Listen' : 'Ambient AI Listen';
+  const cueBtn = $('btn-mic-cue');
+  cueBtn.textContent = cueFocusActive ? 'Listening For Cue... (Cancel)' : 'Cue: React To Me Now';
+  cueBtn.classList.toggle('btn-white', cueFocusActive);
+  cueBtn.classList.toggle('btn-outline', !cueFocusActive);
 
   $('btn-dock-mic').classList.toggle('on', micActive);
   $('btn-dock-mic').setAttribute('aria-checked', String(micActive));
@@ -659,7 +1032,7 @@ function syncMicUi(customStatus?: string) {
   }
 }
 
-async function sendVoiceTranscript(transcript: string) {
+async function sendVoiceTranscript(transcript: string, mode: 'ambient' | 'focus' = 'focus') {
   const clean = transcript.trim();
   if (!clean) return;
   const norm = clean.toLowerCase();
@@ -670,14 +1043,22 @@ async function sendVoiceTranscript(transcript: string) {
   lastSentAt = now;
 
   $('last-transcript').textContent = `"${clean}"`;
-  $('last-reaction-meta').textContent = 'Generating chat reaction...';
-  $('dock-mic-status').textContent = `Reacting: "${clean.slice(0, 26)}"`;
+  $('last-reaction-meta').textContent = mode === 'ambient' ? 'Subtle ambient reaction...' : 'Generating focused chat reaction...';
+  $('dock-mic-status').textContent = `Reacting (${mode}): "${clean.slice(0, 22)}"`;
   try {
-    const res = await api<{ source: string; detectedIntent: string; messages: string[]; latencyMs: number }>(
-      '/api/voice/react',
-      { method: 'POST', body: JSON.stringify({ transcript: clean }) }
-    );
-    $('last-reaction-meta').textContent = `Reacted via ${res.source} (${res.detectedIntent}) in ${res.latencyMs}ms → ${res.messages.length} lines`;
+    const res = await api<{
+      source: string;
+      detectedIntent: string;
+      messages: string[];
+      latencyMs: number;
+      correctedTranscript?: string;
+      pinText?: string;
+    }>('/api/voice/react', { method: 'POST', body: JSON.stringify({ transcript: clean, mode }) });
+    if (res.correctedTranscript && res.correctedTranscript.toLowerCase() !== clean.toLowerCase()) {
+      $('last-transcript').textContent = `"${res.correctedTranscript}" (heard: "${clean}")`;
+    }
+    const pinNote = res.pinText ? ` · Pinned: "${res.pinText}"` : '';
+    $('last-reaction-meta').textContent = `[${mode.toUpperCase()}] ${res.source} (${res.detectedIntent}) in ${res.latencyMs}ms → ${res.messages.length} lines${pinNote}`;
     if (micActive) {
       $('dock-mic-status').textContent = `${res.detectedIntent} → ${res.messages.length} lines`;
     }
@@ -687,32 +1068,69 @@ async function sendVoiceTranscript(transcript: string) {
   }
 }
 
-function toggleMicListener() {
+async function startMicPipeline(): Promise<boolean> {
+  micActive = true;
+  syncMicUi('Loading offline Moonshine/Whisper mic...');
+  $('last-reaction-meta').textContent = 'Starting local offline STT...';
+
+  try {
+    const stt = await api<{ ready: boolean; model?: string; error?: string }>('/api/voice/stt-warm', {
+      method: 'POST',
+      body: '{}'
+    });
+    if (!micActive) return false;
+    if (stt.ready) {
+      activeSttLabel = stt.model || 'Moonshine/Whisper';
+      await startMicVisualizer(true);
+      if (!micActive) return false;
+      $('last-reaction-meta').textContent = cueFocusActive
+        ? `Cue active (${activeSttLabel}) — speak your question/line now!`
+        : `Ambient ${activeSttLabel} active — subtle reactions every ~18s`;
+      syncMicUi(`${cueFocusActive ? 'Cue Ready' : 'Ambient'} · ${activeSttLabel}`);
+      return true;
+    }
+  } catch {
+    // Fall back below
+  }
+  return false;
+}
+
+async function toggleMicListener() {
+  if (micActive) {
+    micActive = false;
+    cueFocusActive = false;
+    cueWasAmbient = false;
+    activeSttLabel = '';
+    if (interimFlushTimer) {
+      clearTimeout(interimFlushTimer);
+      interimFlushTimer = null;
+    }
+    try {
+      (recognition as { stop?: () => void } | null)?.stop?.();
+    } catch {
+      // ignore
+    }
+    recognition = null;
+    stopMicVisualizer();
+    syncMicUi();
+    return;
+  }
+
+  cueFocusActive = false;
+  cueWasAmbient = false;
+  if (await startMicPipeline()) return;
+
+  if (!micActive) return;
   const w = window as unknown as {
     SpeechRecognition?: new () => Record<string, unknown>;
     webkitSpeechRecognition?: new () => Record<string, unknown>;
   };
   const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
   if (!SpeechRec) {
-    const msg = 'Speech engine needs Chrome or Edge — use Voice AI test box';
-    $('last-reaction-meta').textContent = msg;
-    $('dock-mic-status').textContent = msg;
-    return;
-  }
-
-  if (micActive && recognition) {
     micActive = false;
-    if (interimFlushTimer) {
-      clearTimeout(interimFlushTimer);
-      interimFlushTimer = null;
-    }
-    try {
-      (recognition as { stop: () => void }).stop();
-    } catch {
-      // ignore
-    }
-    stopMicVisualizer();
-    syncMicUi();
+    const msg = 'Offline Whisper unavailable & browser SpeechRecognition missing — use Voice AI test box';
+    $('last-reaction-meta').textContent = msg;
+    syncMicUi(msg);
     return;
   }
 
@@ -790,6 +1208,25 @@ function toggleMicListener() {
 
 $('btn-mic-toggle').addEventListener('click', toggleMicListener);
 $('btn-dock-mic').addEventListener('click', toggleMicListener);
+$('btn-mic-cue').addEventListener('click', async () => {
+  if (cueFocusActive) {
+    cueFocusActive = false;
+    if (!cueWasAmbient && micActive) {
+      await toggleMicListener();
+    } else {
+      syncMicUi();
+    }
+    return;
+  }
+  cueWasAmbient = micActive;
+  cueFocusActive = true;
+  if (micActive) {
+    $('last-reaction-meta').textContent = 'Cue armed — speak your next line for a focused chat reaction!';
+    syncMicUi(`Cue Ready · ${activeSttLabel || 'Listening'}`);
+    return;
+  }
+  await startMicPipeline();
+});
 
 $('btn-voice-test').addEventListener('click', () => {
   const txt = $<HTMLInputElement>('inp-voice-test').value.trim();
@@ -846,8 +1283,20 @@ $('btn-loud-toggle').addEventListener('click', async () => {
   }
 });
 
+document.querySelectorAll<HTMLElement>('#ai-swarm-pills .model-chip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const lvl = Number(btn.dataset.swarm ?? 2);
+    patchSettings({ aiSwarmLevel: lvl });
+    document.querySelectorAll<HTMLElement>('#ai-swarm-pills .model-chip').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+    });
+  });
+});
+
 $('btn-save-llm').addEventListener('click', () => {
   patchSettings({
+    aiMode: $<HTMLSelectElement>('sel-ai-mode').value as AiDirectorMode,
+    streamTopic: $<HTMLInputElement>('inp-stream-topic').value.trim() || 'Live Stream',
     llmEnabled: $<HTMLInputElement>('chk-llm').checked,
     llmEndpoint: $<HTMLInputElement>('inp-llm-url').value.trim(),
     llmModel: $<HTMLInputElement>('inp-llm-model').value.trim(),
@@ -856,6 +1305,51 @@ $('btn-save-llm').addEventListener('click', () => {
   const btn = $('btn-save-llm');
   btn.textContent = 'Saved';
   setTimeout(() => (btn.textContent = 'Save AI Settings'), 1200);
+});
+
+async function runAiProbe(warm: boolean) {
+  const statusEl = $('ai-probe-status');
+  statusEl.textContent = warm ? 'Loading model into VRAM...' : 'Checking local AI endpoint...';
+  try {
+    await patchSettings({
+      llmEnabled: $<HTMLInputElement>('chk-llm').checked,
+      llmEndpoint: $<HTMLInputElement>('inp-llm-url').value.trim(),
+      llmModel: $<HTMLInputElement>('inp-llm-model').value.trim(),
+      llmApiKey: $<HTMLInputElement>('inp-llm-key').value.trim()
+    });
+    const res = await api<{
+      ok: boolean;
+      provider: string;
+      models: string[];
+      activeModel: string;
+      warmed: boolean;
+      latencyMs: number;
+      error?: string;
+    }>(warm ? '/api/ai/warm' : '/api/ai/ping', { method: warm ? 'POST' : 'GET', body: warm ? '{}' : undefined });
+
+    if (!res.ok) {
+      statusEl.textContent = `Offline (${res.error || 'Cannot connect'})`;
+      return;
+    }
+    const listText = res.models.length > 0 ? `Models: ${res.models.slice(0, 5).join(', ')}` : 'Connected';
+    statusEl.textContent = res.warmed
+      ? `Warmed into VRAM in ${res.latencyMs}ms · ${listText}`
+      : `Connected (${res.latencyMs}ms) · ${listText}`;
+  } catch (err) {
+    statusEl.textContent = `Error: ${(err as Error).message}`;
+  }
+}
+
+$('btn-ai-ping').addEventListener('click', () => runAiProbe(false));
+$('btn-ai-warm').addEventListener('click', () => runAiProbe(true));
+
+$('btn-dl-dataset').addEventListener('click', () => {
+  window.location.href = '/api/ai/dataset';
+});
+
+$('btn-dl-colab').addEventListener('click', () => {
+  const model = encodeURIComponent($<HTMLSelectElement>('sel-colab-base').value);
+  window.location.href = `/api/ai/colab-notebook?model=${model}`;
 });
 
 // ==================== EMOTES & STICKERS ====================

@@ -15,6 +15,8 @@ import type {
 } from '../shared/types.js';
 import { EmoteManager } from './emotes.js';
 import { PackManager, normalizeDedupeKey } from './packs.js';
+import { generateAutonomousBatch, getLastModelTps, passesContextFilters } from './listener.js';
+import { CHATTER_SCENARIOS, type ChatterScenario } from './scenarios.js';
 
 const TWITCH_COLORS = [
   '#FF4500',
@@ -73,6 +75,19 @@ const SEVEN_TV_PAINTS = [
   'paint-toxic',
   'paint-sunset'
 ];
+
+const YT_LIVE_EMOJIS: Record<Mood, string[]> = {
+  stream_start: ['👋', '🔔', '🔥', '⚡', '🍿'],
+  ambient: ['🍿', '👀', '☕', '👍', '✨', '🫠'],
+  hype: ['🔥', '🚀', '💯', '👑', '⚡', '🏆', '👏'],
+  fail: ['💀', '🤡', '📉', '🫠', '😬', '🤦'],
+  funny: ['😭', '😂', '💀', '🤣', '🗣️'],
+  chaos: ['🤯', '🚨', '👀', '🌀', ':loading:', '⚠️'],
+  questions: ['🤔', '👀', '❓', '🙋'],
+  debate_yes: ['✅', '💯', '🔥', '👍'],
+  debate_no: ['❌', '🛑', '💀', '🙅'],
+  gaslight: [':loading:', ':loading: :loading:', '⏳', '🔇', '📡', '❓', '👀']
+};
 
 const STV_REAL_BADGES: BadgeType[] = [
   'stv_1',
@@ -146,6 +161,44 @@ function superchatTier(amount: number, currency: string): 1 | 2 | 3 | 4 | 5 {
   return 1;
 }
 
+interface StageProfile {
+  label: string;
+  speedMult: number;
+  ambientW: number;
+  questionsW: number;
+  funnyW: number;
+  hypeW: number;
+  chaosW: number;
+}
+
+const STAGE_PROFILES: StageProfile[] = [
+  { label: 'Ghost / Pre-Live', speedMult: 0.28, ambientW: 0.88, questionsW: 0.12, funnyW: 0, hypeW: 0, chaosW: 0 },
+  { label: 'Chill Arrival', speedMult: 0.45, ambientW: 0.72, questionsW: 0.25, funnyW: 0.03, hypeW: 0, chaosW: 0 },
+  { label: 'Cozy Hangout', speedMult: 0.65, ambientW: 0.60, questionsW: 0.30, funnyW: 0.08, hypeW: 0.02, chaosW: 0 },
+  { label: 'Conversational', speedMult: 0.85, ambientW: 0.48, questionsW: 0.35, funnyW: 0.11, hypeW: 0.06, chaosW: 0 },
+  { label: 'Q&A Focus', speedMult: 0.96, ambientW: 0.32, questionsW: 0.54, funnyW: 0.10, hypeW: 0.04, chaosW: 0 },
+  { label: 'Locked In', speedMult: 1.0, ambientW: 0.42, questionsW: 0.26, funnyW: 0.14, hypeW: 0.12, chaosW: 0.06 },
+  { label: 'Spicy Banter', speedMult: 1.24, ambientW: 0.22, questionsW: 0.26, funnyW: 0.22, hypeW: 0.18, chaosW: 0.12 },
+  { label: 'Pop Off', speedMult: 1.55, ambientW: 0.12, questionsW: 0.10, funnyW: 0.20, hypeW: 0.42, chaosW: 0.16 },
+  { label: 'Clip Farm', speedMult: 1.9, ambientW: 0.08, questionsW: 0.05, funnyW: 0.17, hypeW: 0.42, chaosW: 0.28 },
+  { label: 'Viral Chaos', speedMult: 2.3, ambientW: 0.05, questionsW: 0.03, funnyW: 0.14, hypeW: 0.28, chaosW: 0.50 },
+  { label: 'PEAK OVERDRIVE', speedMult: 2.75, ambientW: 0.02, questionsW: 0.02, funnyW: 0.10, hypeW: 0.30, chaosW: 0.56 }
+];
+
+function bigramSimilarity(a: string, b: string): number {
+  const wa = a.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/).filter(Boolean);
+  const wb = b.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/).filter(Boolean);
+  if (wa.length < 3 || wb.length < 3) return a === b ? 1 : 0;
+  const setA = new Set<string>();
+  for (let i = 0; i < wa.length - 1; i++) setA.add(`${wa[i]}_${wa[i + 1]}`);
+  const setB = new Set<string>();
+  for (let i = 0; i < wb.length - 1; i++) setB.add(`${wb[i]}_${wb[i + 1]}`);
+  let inter = 0;
+  for (const bg of setA) if (setB.has(bg)) inter++;
+  const union = setA.size + setB.size - inter;
+  return union > 0 ? inter / union : 0;
+}
+
 export class ChatEngine extends EventEmitter {
   private packs: PackManager;
   private emotes: EmoteManager;
@@ -170,6 +223,7 @@ export class ChatEngine extends EventEmitter {
   private temporaryMood: Mood | null = null;
   private temporaryMoodUntil = 0;
   private readingPauseUntil = 0;
+  private ambientSuppressedUntil = 0;
 
   private poll: LivePoll | null = null;
   private pinnedMessage: { user: string; text: string } | null = null;
@@ -184,6 +238,24 @@ export class ChatEngine extends EventEmitter {
   private subCarry = 0;
   private subTickTimer: ReturnType<typeof setInterval> | null = null;
 
+  private sessionMsgCount = 0;
+  private nameDropsCount = 0;
+  private recentTexts: string[] = [];
+  private seenKeys: Set<string> = new Set();
+  private recentSpeech: string[] = [];
+  private recentQuestions: Array<{ id: string; user: string; text: string; ts: number }> = [];
+  private aiQueue: Array<{ text: string; mood: Mood; replyTo?: { user: string; text: string } }> = [];
+  private aiDirectorTimer: ReturnType<typeof setInterval> | null = null;
+  private aiBusy = false;
+  private aiConnected = false;
+  private aiWarmed = false;
+  private aiGeneratedCount = 0;
+  private lastAiTickAt = 0;
+  private recentSources: Array<'ai' | 'pack'> = [];
+  private aiEmitTimestamps: number[] = [];
+  private aiLastError = '';
+  private scenarioCooldowns: Map<string, number> = new Map();
+
   constructor(packs: PackManager, emotes: EmoteManager, initialSettings?: Partial<EngineSettings>) {
     super();
     this.packs = packs;
@@ -197,7 +269,19 @@ export class ChatEngine extends EventEmitter {
       subGrowthPerMin: 48,
       speed: 1.0,
       mood: 'ambient',
+      stage: 5,
+      stageFilter: 'all',
+      aiMode: 'hybrid',
       streamerName: 'Streamer',
+      streamTopic: 'Just Chatting / Gaming / Coding',
+      nameMentionRate: 0.08,
+      questionRate: 0.28,
+      wearingHeadphones: false,
+      hasCamera: true,
+      blockOtherStreamers: true,
+      blockedTerms: '',
+      hideShortcutHints: false,
+      globalHotkeysEnabled: true,
       showHud: false,
       showSubBox: true,
       showSimulatedBadge: false,
@@ -215,6 +299,7 @@ export class ChatEngine extends EventEmitter {
       llmEnabled: false,
       ...initialSettings
     };
+    this.settings.stage = Math.max(0, Math.min(10, Math.round(Number(this.settings.stage ?? 5))));
     this.rng = mulberry32(this.settings.seed);
     this.rebuildCast();
     this.rebuildBags();
@@ -261,7 +346,30 @@ export class ChatEngine extends EventEmitter {
     return Number((this.recentEmitTimestamps.length / 5).toFixed(1));
   }
 
+  private getLiveAiPercent(): number {
+    if (this.recentSources.length === 0) return 0;
+    const aiCount = this.recentSources.filter((s) => s === 'ai').length;
+    return Math.round((aiCount / this.recentSources.length) * 100);
+  }
+
+  private getLiveAiMsgsPerSec(): number {
+    const cutoff = Date.now() - 5000;
+    while (this.aiEmitTimestamps.length > 0 && this.aiEmitTimestamps[0] < cutoff) {
+      this.aiEmitTimestamps.shift();
+    }
+    return Number((this.aiEmitTimestamps.length / 5).toFixed(1));
+  }
+
   getState(): OverlayState {
+    const phase: OverlayState['aiStatus']['phase'] =
+      this.settings.llmEnabled &&
+      (this.settings.aiMode === 'autonomous' ||
+        (this.settings.aiMode === 'hybrid' && this.sessionMsgCount >= 16))
+        ? 'ai_live'
+        : this.settings.aiMode === 'hybrid' && this.settings.llmEnabled
+          ? 'pack_warmup'
+          : 'offline_rules';
+
     return {
       settings: this.getSettings(),
       poll: this.poll ? { ...this.poll, options: this.poll.options.map((o) => ({ ...o })) } : null,
@@ -270,8 +378,61 @@ export class ChatEngine extends EventEmitter {
       burstState: this.burstState,
       msgsPerSec: this.getLiveMsgsPerSec(),
       activeEmoteCount: this.emotes.listEnabled().length,
-      activePackCount: this.packs.listEnabled().length
+      activePackCount: this.packs.listEnabled().length,
+      aiStatus: {
+        mode: this.settings.aiMode,
+        phase,
+        connected: this.aiConnected,
+        warmed: this.aiWarmed,
+        model: this.settings.llmModel,
+        generatedCount: this.aiGeneratedCount,
+        aiPercent: this.getLiveAiPercent(),
+        aiMsgsPerSec: this.getLiveAiMsgsPerSec(),
+        modelTps: getLastModelTps(),
+        queueDepth: this.aiQueue.length,
+        lastError: this.aiLastError || undefined
+      },
+      recentQuestions: this.recentQuestions.slice(-14).reverse()
     };
+  }
+
+  public recordSpeech(transcript: string): void {
+    const clean = transcript.trim();
+    if (!clean) return;
+    this.recentSpeech.push(clean);
+    if (this.recentSpeech.length > 6) this.recentSpeech.shift();
+  }
+
+  public getAiContext() {
+    return {
+      recentChat: this.history.slice(-16).map((m) => `${m.user.name}: ${m.rawText}`),
+      recentSpeech: [...this.recentSpeech],
+      seenKeys: this.seenKeys
+    };
+  }
+
+  public setAiProbeStatus(connected: boolean, warmed: boolean, error = ''): void {
+    this.aiConnected = connected;
+    if (warmed) this.aiWarmed = true;
+    this.aiLastError = error;
+    this.emitState();
+  }
+
+  public setStage(stage: number): OverlayState {
+    const next = Math.max(0, Math.min(10, Math.round(stage)));
+    this.settings.stage = next;
+    this.temporaryMood = null;
+    if (next >= 8) {
+      this.boostExcitement(2.1);
+      this.triggerMoodWave(next === 10 ? 'chaos' : 'hype', 6000);
+    } else if (next >= 6) {
+      this.boostExcitement(1.1);
+    } else if (next <= 2) {
+      this.excitement = 0;
+      this.burstState = next === 0 ? 'lull' : 'normal';
+    }
+    this.emitState();
+    return this.getState();
   }
 
   updateSettings(patch: Partial<EngineSettings>): OverlayState {
@@ -279,8 +440,14 @@ export class ChatEngine extends EventEmitter {
     const prevSeed = this.settings.seed;
     const prevSkin = this.settings.skin;
     const prevMulti = this.settings.multistreamBadges;
+    const prevStage = this.settings.stage;
 
     this.settings = { ...this.settings, ...patch };
+    if (patch.stage !== undefined && patch.stage !== prevStage) {
+      this.settings.stage = Math.max(0, Math.min(10, Math.round(Number(patch.stage))));
+      if (this.settings.stage >= 8) this.boostExcitement(1.6);
+      else if (this.settings.stage <= 2) this.excitement = 0;
+    }
     if (patch.viewers !== undefined && patch.targetViewers === undefined) {
       this.settings.targetViewers = patch.viewers;
     }
@@ -295,7 +462,9 @@ export class ChatEngine extends EventEmitter {
     }
     if (
       (patch.skin !== undefined && patch.skin !== prevSkin) ||
-      (patch.multistreamBadges !== undefined && patch.multistreamBadges !== prevMulti)
+      (patch.multistreamBadges !== undefined && patch.multistreamBadges !== prevMulti) ||
+      patch.blockOtherStreamers !== undefined ||
+      patch.blockedTerms !== undefined
     ) {
       this.rebuildCast();
     }
@@ -325,6 +494,8 @@ export class ChatEngine extends EventEmitter {
     for (const item of rawList) {
       const key = item.name.toLowerCase();
       if (seen.has(key)) continue;
+      if (this.settings.blockOtherStreamers && /speed|xqc|kaicenat|adin/i.test(item.name)) continue;
+      if (!passesContextFilters(item.name, this.settings)) continue;
       seen.add(key);
 
       const role = (item.role as ChatterRole) || (this.rand() < 0.24 ? 'regular' : this.rand() < 0.42 ? 'sub' : 'viewer');
@@ -436,6 +607,17 @@ export class ChatEngine extends EventEmitter {
     this.bags.set(mood, copy);
   }
 
+  private isNearDuplicate(text: string): boolean {
+    const resolved = text.replace(/\{streamer\}/gi, this.settings.streamerName);
+    const key = normalizeDedupeKey(resolved);
+    if (!key) return true;
+    const sample = this.recentTexts.slice(-45);
+    for (const prev of sample) {
+      if (bigramSimilarity(resolved, prev) >= 0.72) return true;
+    }
+    return false;
+  }
+
   public drawFromBag(mood: Mood, now = Date.now()): PackMessageObj | null {
     let bag = this.bags.get(mood);
     if (!bag || bag.length === 0) {
@@ -444,20 +626,36 @@ export class ChatEngine extends EventEmitter {
     }
     if (!bag || bag.length === 0) return null;
 
-    const cooldownMs = 20 * 60 * 1000; // 20 min per-text cooldown
+    const cooldownMs = 25 * 60 * 1000; // 25 min per-text cooldown + context & similarity checks
     for (let i = bag.length - 1; i >= 0; i--) {
       const candidate = bag[i];
+      if (!passesContextFilters(candidate.text, this.settings)) {
+        bag.splice(i, 1);
+        continue;
+      }
       const key = normalizeDedupeKey(candidate.text);
       const lastUsed = this.cooldowns.get(key) || 0;
-      if (now - lastUsed > cooldownMs) {
+      if (now - lastUsed > cooldownMs && !this.isNearDuplicate(candidate.text)) {
         bag.splice(i, 1);
         this.cooldowns.set(key, now);
         return candidate;
       }
     }
 
-    // All items are on cooldown — pick the oldest one so chat never stalls
-    const fallback = bag.pop()!;
+    // Fallback: pick oldest context-valid entry so chat never stalls
+    for (let i = bag.length - 1; i >= 0; i--) {
+      const candidate = bag[i];
+      if (!passesContextFilters(candidate.text, this.settings)) {
+        bag.splice(i, 1);
+        continue;
+      }
+      bag.splice(i, 1);
+      this.cooldowns.set(normalizeDedupeKey(candidate.text), now);
+      return candidate;
+    }
+
+    const fallback = bag.pop();
+    if (!fallback) return null;
     this.cooldowns.set(normalizeDedupeKey(fallback.text), now);
     return fallback;
   }
@@ -501,6 +699,9 @@ export class ChatEngine extends EventEmitter {
     if (!this.botTimer) {
       this.botTimer = setInterval(() => this.maybeEmitBotOrMod(), 38000);
     }
+    if (!this.aiDirectorTimer) {
+      this.aiDirectorTimer = setInterval(() => this.tickAiDirector(), 1400);
+    }
     this.emitState();
   }
 
@@ -520,15 +721,20 @@ export class ChatEngine extends EventEmitter {
     if (this.subTickTimer) clearInterval(this.subTickTimer);
     if (this.pollTimer) clearInterval(this.pollTimer);
     if (this.botTimer) clearInterval(this.botTimer);
+    if (this.aiDirectorTimer) clearInterval(this.aiDirectorTimer);
     this.viewerTimer = null;
     this.subTickTimer = null;
     this.pollTimer = null;
     this.botTimer = null;
+    this.aiDirectorTimer = null;
   }
 
   clearChat(): void {
     this.history = [];
+    this.recentQuestions = [];
+    this.aiQueue = [];
     this.emit('clear');
+    this.emitState();
   }
 
   private emitState(): void {
@@ -558,11 +764,13 @@ export class ChatEngine extends EventEmitter {
       return this.randInt(2400, 4200);
     }
 
-    // Calibrated viewer-driven scaling + truly responsive Speed slider (0.1x is genuinely slow, 3x is Speed avalanche!)
+    const stageIdx = Math.max(0, Math.min(10, Math.round(this.settings.stage ?? 5)));
+    const stageProfile = STAGE_PROFILES[stageIdx];
+
+    // Calibrated viewer-driven scaling + Stage 0-10 speed curve + responsive Speed slider
     const baseMsgsPerMin = 0.28 * Math.pow(Math.max(15, this.settings.viewers), 0.64);
     const speedSlider = Math.max(0.1, Math.min(4, this.settings.speed));
-    // Non-linear speed curve so 0.2x feels calm (~0.12x) while 2.5x feels explosive
-    const speedMult = Math.pow(speedSlider, 1.35);
+    const speedMult = Math.pow(speedSlider, 1.35) * stageProfile.speedMult;
     const stateMult =
       this.burstState === 'hype'
         ? 2.2
@@ -611,7 +819,9 @@ export class ChatEngine extends EventEmitter {
     const delay = this.computeDelayMs();
     this.loopTimer = setTimeout(() => {
       if (!this.settings.running) return;
-      this.emitAmbientOrMoodMessage();
+      if (Date.now() >= this.ambientSuppressedUntil) {
+        this.emitAmbientOrMoodMessage();
+      }
       this.scheduleNextTick();
     }, delay);
   }
@@ -619,23 +829,43 @@ export class ChatEngine extends EventEmitter {
   private getEffectiveMood(): Mood {
     const now = Date.now();
     if (this.temporaryMood && now < this.temporaryMoodUntil) {
-      // Even during hype/fail, ~20% of chatters stay ambient/oblivious
       return this.rand() < 0.2 ? 'ambient' : this.temporaryMood;
     }
     this.temporaryMood = null;
-    // In normal mode, ~40% ambient/off-topic, ~22% questions, rest current selected mood
-    if (this.settings.mood === 'ambient') {
-      const r = this.rand();
-      if (r < 0.55) return 'ambient';
-      if (r < 0.78) return 'questions';
-      if (r < 0.88) return 'funny';
-      if (r < 0.94) return 'hype';
-      return 'chaos';
+
+    if (this.settings.stageFilter === 'questions_only') {
+      return this.rand() < 0.85 ? 'questions' : 'ambient';
     }
-    const r = this.rand();
-    if (r < 0.35) return 'ambient';
-    if (r < 0.45) return 'questions';
-    return this.settings.mood;
+    if (this.settings.stageFilter === 'reactions_only') {
+      return this.pick(['hype', 'funny', 'chaos', 'fail']);
+    }
+
+    if (this.settings.mood !== 'ambient') {
+      const r = this.rand();
+      if (r < 0.30) return 'ambient';
+      if (r < 0.44) return 'questions';
+      return this.settings.mood;
+    }
+
+    const stageIdx = Math.max(0, Math.min(10, Math.round(this.settings.stage ?? 5)));
+    const prof = STAGE_PROFILES[stageIdx];
+    const qBoost = Math.max(0.05, Math.min(0.65, this.settings.questionRate ?? 0.28));
+    const qWeight = stageIdx <= 6 ? Math.max(prof.questionsW, qBoost) : prof.questionsW;
+
+    const items: Array<[Mood, number]> = [
+      ['ambient', prof.ambientW],
+      ['questions', qWeight],
+      ['funny', prof.funnyW],
+      ['hype', prof.hypeW],
+      ['chaos', prof.chaosW]
+    ];
+    const total = items.reduce((sum, [, w]) => sum + w, 0);
+    let r = this.rand() * total;
+    for (const [m, w] of items) {
+      r -= w;
+      if (r <= 0) return m;
+    }
+    return 'ambient';
   }
 
   private emitAmbientOrMoodMessage(): void {
@@ -658,25 +888,111 @@ export class ChatEngine extends EventEmitter {
       }
     }
 
-    // Rare mini-beef between 2 regulars (~3.5% chance in ambient)
-    if (mood === 'ambient' && this.rand() < 0.035) {
-      const beefs = this.packs.getMergedBeefs();
+    // Prioritize queued live AI Director lines based on mode & swarm level!
+    const swarmLvl = this.settings.aiSwarmLevel ?? 2;
+    const isAutonomous = this.settings.aiMode === 'autonomous' && this.settings.llmEnabled;
+    const aiPullChance =
+      isAutonomous || this.settings.stageFilter === 'ai_focus' || swarmLvl >= 4
+        ? 1.0
+        : swarmLvl === 3
+          ? 0.86
+          : 0.72;
+    if (this.aiQueue.length > 0 && this.rand() < aiPullChance) {
+      const nextAi = this.aiQueue.shift()!;
+      if (passesContextFilters(nextAi.text, this.settings) && !this.isNearDuplicate(nextAi.text)) {
+        const chatter = this.pickChatter();
+        this.emitMessage({
+          kind: 'chat',
+          chatter,
+          text: nextAi.text,
+          mood: nextAi.mood,
+          allowEmoteInject: true,
+          replyTo: nextAi.replyTo,
+          isAi: true
+        });
+        this.boostExcitement(0.16);
+        return;
+      }
+    }
+    // In AI Takeover (All AI), wait for the next AI batch rather than leaking static pack messages
+    if (isAutonomous && (this.aiConnected || this.aiBusy)) {
+      void this.tickAiDirector();
+      return;
+    }
+
+    // Multi-turn 2-way & 3-way chatter conversations (~12% chance) so chatters interact organically!
+    if (this.rand() < 0.12 && this.settings.stageFilter !== 'questions_only') {
+      const scenario = this.pickFreshScenario(mood);
+      if (scenario) {
+        this.triggerConversationScenario(scenario);
+        return;
+      }
+      const beefs = this.packs
+        .getMergedBeefs()
+        .filter((b) => passesContextFilters(b.a, this.settings) && passesContextFilters(b.b, this.settings));
       if (beefs.length > 0) {
         this.triggerMiniBeef(this.pick(beefs));
         return;
       }
     }
 
-    // Emote-only message using fresh non-repeating mood emotes
+    // Occasional spontaneous cross-chatter reply to someone who spoke recently (~5%)
+    if (mood !== 'questions' && this.history.length >= 6 && this.rand() < 0.055) {
+      const candidates = this.history.slice(-10).filter((m) => m.kind === 'chat' && !m.deleted && m.rawText.length >= 4 && m.rawText.length <= 70);
+      if (candidates.length > 0) {
+        const target = this.pick(candidates);
+        const replier = this.pickChatter();
+        if (replier.name !== target.user.name) {
+          const quips = ['facts', 'literally this ^', 'nah bro cooking', 'wait actually true', 'real ngl', 'say it louder 💀', 'so true', 'lowkey disagree tbh'];
+          this.emitMessage({
+            kind: 'chat',
+            chatter: replier,
+            text: `@${target.user.name} ${this.pick(quips)}`,
+            mood,
+            allowEmoteInject: true,
+            replyTo: { user: target.user.name, text: target.rawText }
+          });
+          return;
+        }
+      }
+    }
+
+    // YouTube Live native emoji / loading-spinner reactions (e.g. :loading: during gaslight!)
+    const isYtChatter = this.settings.skin === 'youtube' || (this.settings.skin === 'speed' && this.rand() < 0.55);
+    if (mood === 'gaslight' && isYtChatter && this.rand() < 0.34) {
+      const chatter = this.pickChatter();
+      const text = this.pick([
+        ':loading:',
+        ':loading: :loading:',
+        'buffering :loading:',
+        'stream froze :loading:',
+        '⏳ :loading:',
+        '🔇 NO AUDIO'
+      ]);
+      this.emitMessage({ kind: 'chat', chatter, text, mood, allowEmoteInject: false });
+      return;
+    }
+
+    // Emote-only message using fresh non-repeating mood emotes (or YouTube emojis for YT chatters)
     const activeEmotes = this.emotes.getForMood(mood);
     const emoteOnlyChance =
-      mood === 'hype' || mood === 'funny' || mood === 'chaos' || mood === 'fail'
-        ? this.settings.emoteOnlyRate * 1.15
-        : this.settings.emoteOnlyRate * 0.5;
+      this.settings.stageFilter === 'questions_only'
+        ? 0.04
+        : mood === 'hype' || mood === 'funny' || mood === 'chaos' || mood === 'fail'
+          ? this.settings.emoteOnlyRate * 1.15
+          : this.settings.emoteOnlyRate * 0.5;
 
     if (activeEmotes.length > 0 && this.rand() < emoteOnlyChance) {
-      const chosen = this.pickFreshMoodEmote(activeEmotes);
       const chatter = this.pickChatter();
+      if ((chatter.sourcePlatform === 'youtube' || this.settings.skin === 'youtube') && this.rand() < 0.28) {
+        const ytPool = YT_LIVE_EMOJIS[mood] || YT_LIVE_EMOJIS.ambient;
+        const em = this.pick(ytPool);
+        const txt = this.rand() < 0.35 && !em.includes(' ') ? `${em} ${em}` : em;
+        this.emitMessage({ kind: 'chat', chatter, text: txt, mood, allowEmoteInject: false });
+        this.boostExcitement(0.14);
+        return;
+      }
+      const chosen = this.pickFreshMoodEmote(activeEmotes);
       const repeatCount = chosen.wide ? 1 : this.rand() < 0.24 ? 2 : 1;
       const tokens: MessageToken[] = [];
       for (let i = 0; i < repeatCount; i++) {
@@ -685,7 +1001,6 @@ export class ChatEngine extends EventEmitter {
       this.emitRendered(chatter, 'chat', tokens, chosen.code);
       this.boostExcitement(0.18);
 
-      // Occasional staggered reaction wave (faithful reaction latency, mixed mood emotes so it doesn't clone-spam)
       if ((mood === 'hype' || mood === 'funny' || mood === 'chaos') && this.rand() < 0.1) {
         this.spawnEmoteEchoTrain(chosen, mood, this.randInt(2, 4));
       }
@@ -697,6 +1012,8 @@ export class ChatEngine extends EventEmitter {
 
     const chatter = this.pickChatter();
     const mutated = this.mutateText(drawn.text);
+    if (!passesContextFilters(mutated.text, this.settings)) return;
+
     const msg = this.emitMessage({
       kind: 'chat',
       chatter,
@@ -707,7 +1024,6 @@ export class ChatEngine extends EventEmitter {
 
     this.boostExcitement(drawn.echo ? 0.45 : 0.14);
 
-    // Typo self-correction 1.5 - 2.6s later by the SAME chatter!
     if (mutated.correction) {
       const fix = mutated.correction;
       this.schedule(() => {
@@ -722,19 +1038,16 @@ export class ChatEngine extends EventEmitter {
       }, this.randInt(1400, 2600));
     }
 
-    // Echo train!
-    if (drawn.echo && drawn.echo[1] > 0) {
+    if (drawn.echo && drawn.echo[1] > 0 && this.settings.stage >= 3) {
       const count = this.randInt(drawn.echo[0], drawn.echo[1]);
       this.spawnTextEchoTrain(drawn.text, mood, count);
     }
 
-    // Smart Nightbot reply when someone types !uptime, !specs, !github, !discord, !commands, !playlist
     const cmdMatch = mutated.text.trim().match(/^!(uptime|specs|github|discord|commands|playlist)\b/i);
     if (cmdMatch) {
       this.scheduleBotCommandReply(chatter.name, cmdMatch[1].toLowerCase());
     }
 
-    // Rare mod deletion (<message deleted>) + "mods??"
     if ((mood === 'chaos' || mood === 'fail') && this.rand() < 0.03) {
       this.schedule(() => {
         this.deleteMessage(msg.id);
@@ -753,9 +1066,23 @@ export class ChatEngine extends EventEmitter {
   }
 
   private mutateText(raw: string): { text: string; correction?: string } {
-    let text = raw.replace(/\{streamer\}/gi, this.settings.streamerName);
+    const sName = this.settings.streamerName || 'Streamer';
+    const currentRatio = this.sessionMsgCount > 5 ? this.nameDropsCount / this.sessionMsgCount : 0;
+    const allowNameDrop =
+      sName.toLowerCase() !== 'streamer' &&
+      (this.settings.nameMentionRate ?? 0.08) > 0 &&
+      currentRatio < (this.settings.nameMentionRate ?? 0.08);
 
-    // ~6% chance: inject a natural typo that gets *corrected 2s later!
+    let text = raw.replace(/\{streamer\}/gi, allowNameDrop ? sName : this.pick(['bro', 'twin', 'he', 'u']));
+    if (sName.toLowerCase() !== 'streamer' && text.toLowerCase().includes(sName.toLowerCase())) {
+      if (!allowNameDrop) {
+        const escaped = sName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        text = text.replace(new RegExp(`\\b${escaped}\\b,?\\s*`, 'ig'), '').replace(/\s+/g, ' ').trim();
+      } else {
+        this.nameDropsCount++;
+      }
+    }
+
     if (this.rand() < 0.06) {
       for (const [correct, typo] of TYPO_PAIRS) {
         const re = new RegExp(`\\b${correct}\\b`, 'i');
@@ -765,7 +1092,6 @@ export class ChatEngine extends EventEmitter {
       }
     }
 
-    // ~14% chance: elongate last vowel or exclamation ("LETS GOOOOO", "BROOO")
     if (this.rand() < 0.14 && text.length < 30 && /[a-zA-Z]$/.test(text)) {
       const last = text[text.length - 1];
       if (/[oaeiuOAEIU]/.test(last)) {
@@ -773,7 +1099,6 @@ export class ChatEngine extends EventEmitter {
       }
     }
 
-    // ~8% chance: flip to ALL CAPS on short hype/chaos lines
     if (this.rand() < 0.08 && text.length <= 18 && text === text.toLowerCase()) {
       text = text.toUpperCase();
     }
@@ -821,12 +1146,17 @@ export class ChatEngine extends EventEmitter {
       }
     }
 
-    // Optionally append a mood-matched animated 7TV emote (~32% chance, never repeating immediately)
+    // Optionally append a mood-matched animated 7TV emote OR YouTube live emoji (~32% chance)
     if (allowEmoteInject && !hasEmote && this.rand() < 0.32) {
-      const moodEmotes = this.emotes.getForMood(mood);
-      if (moodEmotes.length > 0) {
-        tokens.push({ type: 'text', value: ' ' });
-        tokens.push(this.makeEmoteToken(this.pickFreshMoodEmote(moodEmotes)));
+      if (this.rand() < 0.26) {
+        const ytPool = YT_LIVE_EMOJIS[mood] || YT_LIVE_EMOJIS.ambient;
+        tokens.push({ type: 'text', value: ` ${this.pick(ytPool)}` });
+      } else {
+        const moodEmotes = this.emotes.getForMood(mood);
+        if (moodEmotes.length > 0) {
+          tokens.push({ type: 'text', value: ' ' });
+          tokens.push(this.makeEmoteToken(this.pickFreshMoodEmote(moodEmotes)));
+        }
       }
     }
 
@@ -842,7 +1172,13 @@ export class ChatEngine extends EventEmitter {
     replyTo?: { user: string; text: string };
     superchat?: RenderedMessage['superchat'];
     eventMeta?: RenderedMessage['eventMeta'];
+    isAi?: boolean;
   }): RenderedMessage {
+    this.recentSources.push(opts.isAi ? 'ai' : 'pack');
+    if (this.recentSources.length > 40) this.recentSources.shift();
+    if (opts.isAi) {
+      this.aiEmitTimestamps.push(Date.now());
+    }
     const tokens = this.tokenizeText(opts.text, opts.mood || 'ambient', Boolean(opts.allowEmoteInject));
     return this.emitRendered(
       opts.chatter,
@@ -888,6 +1224,28 @@ export class ChatEngine extends EventEmitter {
 
     this.history.push(msg);
     if (this.history.length > 80) this.history.shift();
+    this.sessionMsgCount++;
+
+    if (kind === 'chat' && rawText && !rawText.startsWith('*')) {
+      this.recentTexts.push(rawText);
+      if (this.recentTexts.length > 120) this.recentTexts.shift();
+      const norm = normalizeDedupeKey(rawText);
+      if (norm) {
+        this.seenKeys.add(norm);
+        if (this.seenKeys.size > 2400) {
+          const oldest = this.seenKeys.values().next().value;
+          if (oldest) this.seenKeys.delete(oldest);
+        }
+      }
+      if (rawText.includes('?') && rawText.length >= 10 && !/^(what|huh|mods)\?*$/i.test(rawText.trim())) {
+        const qKey = normalizeDedupeKey(rawText);
+        if (!this.recentQuestions.some((q) => normalizeDedupeKey(q.text) === qKey)) {
+          this.recentQuestions.push({ id: msg.id, user: chatter.name, text: rawText, ts: msg.ts });
+          if (this.recentQuestions.length > 24) this.recentQuestions.shift();
+        }
+      }
+    }
+
     this.recentEmitTimestamps.push(msg.ts);
     this.emit('message', msg);
     return msg;
@@ -914,17 +1272,21 @@ export class ChatEngine extends EventEmitter {
 
   private spawnTextEchoTrain(baseText: string, mood: Mood, count: number): void {
     const speedScale = Math.max(0.45, Math.min(2.2, this.settings.speed));
-    let elapsed = Math.round(this.randInt(550, 1100) / speedScale);
-    for (let i = 0; i < count; i++) {
-      elapsed += Math.round(this.randInt(420, 980) / speedScale);
+    const isShortChant = baseText.length <= 5;
+    const capped = Math.min(count, isShortChant ? 5 : 2);
+    const laughAlts = ['lmao', 'im dead 💀', 'nahh 😭', 'ICANT', 'actual comedy'];
+    let elapsed = Math.round(this.randInt(650, 1300) / speedScale);
+    for (let i = 0; i < capped; i++) {
+      elapsed += Math.round(this.randInt(650, 1450) / speedScale);
       this.schedule(() => {
         if (!this.settings.running) return;
         const chatter = this.pickChatter();
         let variant = baseText;
-        if (this.rand() < 0.25) variant = variant.toUpperCase();
+        if (mood === 'funny' && /lmao|crine|dead/i.test(baseText) && this.rand() < 0.65) {
+          variant = this.pick(laughAlts);
+        } else if (this.rand() < 0.25) variant = variant.toUpperCase();
         else if (this.rand() < 0.2) variant = variant.toLowerCase();
-        // Only repeat single-token hype words ("W W"), never chop multi-word phrases
-        if (!variant.includes(' ') && variant.length <= 6 && this.rand() < 0.25) {
+        if (!variant.includes(' ') && variant.length <= 4 && this.rand() < 0.22) {
           variant = `${variant} ${variant}`;
         }
         this.emitMessage({
@@ -954,6 +1316,64 @@ export class ChatEngine extends EventEmitter {
         for (let r = 0; r < reps; r++) tokens.push(this.makeEmoteToken(chosen));
         this.emitRendered(chatter, 'chat', tokens, chosen.code);
       }, elapsed);
+    }
+  }
+
+  private pickFreshScenario(mood: Mood): ChatterScenario | null {
+    const now = Date.now();
+    const cooldownMs = 15 * 60 * 1000;
+    const pool = CHATTER_SCENARIOS.filter(
+      (s) =>
+        (s.mood === mood || mood === 'ambient') &&
+        now - (this.scenarioCooldowns.get(s.id) || 0) > cooldownMs &&
+        s.turns.every((t) => passesContextFilters(t, this.settings))
+    );
+    const chosen =
+      pool.length > 0
+        ? this.pick(pool)
+        : CHATTER_SCENARIOS.find((s) => now - (this.scenarioCooldowns.get(s.id) || 0) > cooldownMs) || null;
+    if (chosen) this.scenarioCooldowns.set(chosen.id, now);
+    return chosen;
+  }
+
+  private triggerConversationScenario(scenario: ChatterScenario): void {
+    const first = this.pickChatter();
+    const firstText = scenario.turns[0];
+    this.emitMessage({
+      kind: 'chat',
+      chatter: first,
+      text: firstText,
+      mood: scenario.mood,
+      allowEmoteInject: true
+    });
+
+    let prevChatter = first;
+    let prevText = firstText;
+    let delay = 0;
+
+    for (let i = 1; i < scenario.turns.length; i++) {
+      delay += this.randInt(1650, 3100);
+      const rawTurn = scenario.turns[i];
+      const replyTarget = prevChatter;
+      const replyQuote = prevText;
+      const speaker = this.pickChatter();
+      const finalSpeaker = speaker.name === replyTarget.name ? this.pickChatter() : speaker;
+      const text = rawTurn.replace(/@prev\b/g, `@${replyTarget.name}`);
+
+      this.schedule(() => {
+        if (!this.settings.running) return;
+        this.emitMessage({
+          kind: 'chat',
+          chatter: finalSpeaker,
+          text,
+          mood: scenario.mood,
+          allowEmoteInject: true,
+          replyTo: { user: replyTarget.name, text: replyQuote }
+        });
+      }, delay);
+
+      prevChatter = finalSpeaker;
+      prevText = text;
     }
   }
 
@@ -1079,19 +1499,31 @@ export class ChatEngine extends EventEmitter {
     messages: string[];
     debateSplit?: boolean;
     pollQuestion?: string;
-    pollOptions?: [string, string];
+    pollOptions?: string[];
+    pinText?: string;
+    mode?: 'ambient' | 'focus';
   }): void {
-    this.boostExcitement(2.1);
+    const isFocus = opts.mode !== 'ambient';
+    this.boostExcitement(isFocus ? 2.4 : 0.8);
     this.temporaryMood = opts.mood;
-    this.temporaryMoodUntil = Date.now() + 8000;
-
-    if (opts.pollQuestion && opts.pollOptions) {
-      this.startPoll(opts.pollQuestion, opts.pollOptions, 22);
+    this.temporaryMoodUntil = Date.now() + (isFocus ? 8000 : 4000);
+    if (isFocus) {
+      // Briefly quiet random DOOMSDAY/pack filler so chat visibly reacts to the streamer
+      this.ambientSuppressedUntil = Date.now() + 4500;
     }
 
-    // Staggered realistic stream latency: 0.9s to ~5.5s
+    if (opts.pinText) {
+      this.setPinnedMessage(opts.pinText, this.settings.streamerName);
+    }
+
+    if (opts.pollQuestion && opts.pollOptions && opts.pollOptions.length >= 2) {
+      this.startPoll(opts.pollQuestion, opts.pollOptions.slice(0, 4), 24);
+    }
+
+    // Focus reactions land snappily (350ms+); ambient waves blend smoothly (900ms+)
+    const baseDelay = isFocus ? 350 : 900;
     opts.messages.forEach((line, idx) => {
-      const delay = 900 + idx * this.randInt(240, 480) + this.randInt(0, 280);
+      const delay = baseDelay + idx * this.randInt(200, 420) + this.randInt(0, 220);
       this.schedule(() => {
         if (!this.settings.running) return;
         this.emitMessage({
@@ -1295,7 +1727,120 @@ export class ChatEngine extends EventEmitter {
         else if (ev.action === 'debate') this.triggerDebate(ev.value || 'Should he do it?');
         else if (ev.action === 'poll') this.startPoll(ev.value || 'Will he fix it without AI?', ['YES', 'NO 💀']);
         else if (ev.action === 'pause_reading') this.triggerReadingPause(ev.count || 5500);
+        else if (ev.action === 'qa_burst') void this.triggerQaBurst();
+        else if (ev.action === 'stage' && ev.value !== undefined) this.setStage(Number(ev.value));
       }, Math.max(0, ev.atSec * 1000));
+    }
+  }
+
+  public async triggerQaBurst(): Promise<void> {
+    this.boostExcitement(1.4);
+    this.temporaryMood = 'questions';
+    this.temporaryMoodUntil = Date.now() + 11000;
+
+    let lines: string[] = [];
+    if (this.settings.llmEnabled) {
+      const aiRes = await generateAutonomousBatch(
+        { ...this.getAiContext(), focus: 'qa_spotlight', stageFilter: 'questions_only' },
+        this.settings
+      );
+      if (aiRes && aiRes.messages.length >= 3) {
+        this.aiConnected = true;
+        this.aiWarmed = true;
+        this.aiGeneratedCount += aiRes.messages.length;
+        lines = aiRes.messages;
+      }
+    }
+
+    if (lines.length < 5) {
+      for (let i = 0; i < 8; i++) {
+        const drawn = this.drawFromBag('questions');
+        if (drawn) lines.push(this.mutateText(drawn.text).text);
+      }
+    }
+
+    const unique = Array.from(new Set(lines)).slice(0, 8);
+    unique.forEach((line, idx) => {
+      const delay = 750 + idx * this.randInt(420, 880);
+      this.schedule(() => {
+        if (!this.settings.running) return;
+        this.emitMessage({
+          kind: 'chat',
+          chatter: this.pickChatter(),
+          text: line,
+          mood: 'questions',
+          allowEmoteInject: false
+        });
+      }, delay);
+    });
+    this.emitState();
+  }
+
+  private async tickAiDirector(): Promise<void> {
+    if (!this.settings.running || this.aiBusy) return;
+    const swarmLvl = this.settings.aiSwarmLevel ?? 2;
+    if (swarmLvl <= 0) return;
+    if (!this.settings.llmEnabled || (this.settings.aiMode !== 'hybrid' && this.settings.aiMode !== 'autonomous')) {
+      return;
+    }
+    // Hybrid mode waits for 12 warmup messages so stream starts naturally with pack chat, then hands over to AI!
+    if (this.settings.aiMode === 'hybrid' && this.sessionMsgCount < 12) {
+      return;
+    }
+
+    const levelProfiles = [
+      { minGapMs: 999999, queueCap: 0, replyProb: 0 },
+      { minGapMs: 5200, queueCap: 6, replyProb: 0.22 },
+      { minGapMs: 3200, queueCap: 10, replyProb: 0.35 },
+      { minGapMs: 1800, queueCap: 16, replyProb: 0.52 },
+      { minGapMs: 1100, queueCap: 24, replyProb: 0.68 }
+    ];
+    const prof = levelProfiles[Math.max(0, Math.min(4, Math.round(swarmLvl)))];
+    if (Date.now() - this.lastAiTickAt < prof.minGapMs) return;
+    if (this.aiQueue.length >= prof.queueCap) return;
+
+    this.lastAiTickAt = Date.now();
+    this.aiBusy = true;
+    try {
+      const focus =
+        this.settings.stageFilter === 'questions_only'
+          ? 'qa_spotlight'
+          : this.settings.stage >= 8 || swarmLvl >= 4
+            ? 'hype_wave'
+            : 'conversation';
+      const batch = await generateAutonomousBatch(
+        {
+          ...this.getAiContext(),
+          focus,
+          stageFilter: this.settings.stageFilter
+        },
+        this.settings
+      );
+      if (batch && batch.messages.length > 0) {
+        this.aiConnected = true;
+        this.aiWarmed = true;
+        this.aiLastError = '';
+        this.aiGeneratedCount += batch.messages.length;
+        const recentChatters = this.history.slice(-14).filter((m) => m.kind === 'chat');
+        for (const text of batch.messages) {
+          let replyTo: { user: string; text: string } | undefined;
+          const mentionMatch = text.match(/^@([a-zA-Z0-9_]+)/);
+          if (mentionMatch) {
+            const target = recentChatters.find((m) => m.user.name.toLowerCase() === mentionMatch[1].toLowerCase());
+            if (target) replyTo = { user: target.user.name, text: target.rawText };
+          } else if (recentChatters.length > 0 && this.rand() < prof.replyProb) {
+            const target = recentChatters[this.randInt(0, recentChatters.length - 1)];
+            replyTo = { user: target.user.name, text: target.rawText };
+          }
+          this.aiQueue.push({ text, mood: batch.mood, replyTo });
+        }
+        this.emitState();
+      }
+    } catch (err) {
+      this.aiConnected = false;
+      this.aiLastError = (err as Error).message;
+    } finally {
+      this.aiBusy = false;
     }
   }
 
@@ -1319,7 +1864,7 @@ export class ChatEngine extends EventEmitter {
     const rem = mins % 60;
     const replies: Record<string, string> = {
       uptime: `@${requester} ${this.settings.streamerName} has been live for ${hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`}!`,
-      specs: `@${requester} Specs: Custom Streaming Rig · 1080p60 OBS · Chat Is This Peak Overlay`,
+      specs: `@${requester} Topic: ${this.settings.streamTopic || 'Live Stream'} · 1080p60 OBS`,
       github: `@${requester} Check out the channel links in the bio / about section!`,
       discord: `@${requester} Join the community Discord for stream alerts & lobbies!`,
       commands: `@${requester} Commands: !uptime !specs !discord !playlist !github`,

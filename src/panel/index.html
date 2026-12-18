@@ -225,6 +225,39 @@
                 </div>
               </div>
 
+              <!-- TOPBAR STAGE 0-10 & REAL-TIME FILTER STRIP -->
+              <div class="stage-bar" id="stage-bar">
+                <div class="stage-left">
+                  <span class="stage-title">STAGE</span>
+                  <div class="stage-pills" role="group" aria-label="Intensity Stage 0 to 10">
+                    <button class="stage-pill" data-stage="0" type="button" title="0: Ghost / Pre-Live">0</button>
+                    <button class="stage-pill" data-stage="1" type="button" title="1: Chill Arrival">1</button>
+                    <button class="stage-pill" data-stage="2" type="button" title="2: Cozy Hangout">2</button>
+                    <button class="stage-pill" data-stage="3" type="button" title="3: Conversational">3</button>
+                    <button class="stage-pill" data-stage="4" type="button" title="4: Q&A Focus">4</button>
+                    <button class="stage-pill active" data-stage="5" type="button" title="5: Locked In">5</button>
+                    <button class="stage-pill" data-stage="6" type="button" title="6: Spicy Banter">6</button>
+                    <button class="stage-pill" data-stage="7" type="button" title="7: Pop Off">7</button>
+                    <button class="stage-pill" data-stage="8" type="button" title="8: Clip Farm">8</button>
+                    <button class="stage-pill" data-stage="9" type="button" title="9: Viral Chaos">9</button>
+                    <button class="stage-pill" data-stage="10" type="button" title="10: PEAK OVERDRIVE">10</button>
+                  </div>
+                  <span id="stage-label" class="mono-pill">LOCKED IN</span>
+                </div>
+
+                <div class="stage-right">
+                  <span id="ai-phase-pill" class="mono-pill" title="AI Director State">RULES</span>
+                  <select id="sel-stage-filter" class="stage-filter-select" aria-label="Real-time chat filter" title="Real-time focus filter">
+                    <option value="all">Filter: Balanced</option>
+                    <option value="questions_only">Filter: Questions Only</option>
+                    <option value="ai_focus">Filter: AI Thread Priority</option>
+                    <option value="reactions_only">Filter: Pure Reactions</option>
+                  </select>
+                  <button id="btn-qa-burst" class="btn btn-outline btn-xs" type="button" title="Fire diverse direct questions from chat (Hotkey: NUM 9)">Ask Me (Q&A)</button>
+                  <button id="btn-stealth-hints" class="btn btn-ghost btn-xs" type="button" title="Toggle Stealth Mode: hide shortcut labels on pads">Hide Keys</button>
+                </div>
+              </div>
+
               <!-- 4x2 MONOCHROME REACTION PADS (Concept B Grid + Concept C Logos) -->
               <div class="pad-grid" id="reaction-pad-grid">
                 <button class="pad-card trig" data-trigger="stream_start" data-action="stream_start" type="button">
@@ -364,6 +397,13 @@
                     </svg>
                     <span>Pin</span>
                   </button>
+                  <button id="btn-unpin-quick" class="event-pill" type="button" title="Unpin message (press U or Ctrl+Shift+U anywhere)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                    <span>Unpin (U)</span>
+                  </button>
 
                   <button id="btn-demo-skit" class="event-pill" type="button">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -421,15 +461,17 @@
               <div class="panel-card">
                 <div class="card-head">
                   <div>
-                    <h2>Live Voice Listener</h2>
-                    <p class="muted">Listens to your mic and fires delayed reactive waves, split debates, and polls.</p>
+                    <h2>Live Voice Listener & Choice Detector</h2>
+                    <p class="muted">Detects "yellow or pink", "left or right", "answer questions", "stage 7", or audio checks in real time.</p>
                   </div>
                   <span id="voice-status" class="mono-pill">OFF</span>
                 </div>
 
                 <div class="row-actions">
-                  <button id="btn-mic-toggle" class="btn btn-white" type="button">Start Live Mic Listener</button>
+                  <button id="btn-mic-toggle" class="btn btn-white" type="button">Ambient AI Listen</button>
+                  <button id="btn-mic-cue" class="btn btn-outline" type="button" title="Capture your next line right now for a full focused chat reaction">Cue: React To Me Now</button>
                   <button id="btn-loud-toggle" class="btn btn-outline" type="button">Loud Yell Auto-React: OFF</button>
+                  <button id="btn-voice-qa" class="btn btn-outline" type="button">Trigger Q&A Burst</button>
                   <div class="vol-meter" title="Mic input level">
                     <div id="vol-meter-bar"></div>
                   </div>
@@ -437,12 +479,12 @@
 
                 <div class="transcript-box">
                   <div class="muted small">Last Heard</div>
-                  <div id="last-transcript" class="transcript-text">Say "chat should I do this?" or test below.</div>
+                  <div id="last-transcript" class="transcript-text">Try saying "yellow or pink?", "listening to chat", or test below.</div>
                   <div id="last-reaction-meta" class="muted small"></div>
                 </div>
 
                 <div class="input-row">
-                  <input id="inp-voice-test" type="text" placeholder='Simulate speaking (e.g. "chat should I do it or not?", "rate this 1 to 10")' />
+                  <input id="inp-voice-test" type="text" placeholder='Test voice (e.g. "yellow or pink?", "left path or right path?", "answering questions")' />
                   <button id="btn-voice-test" class="btn btn-white btn-sm" type="button">Test React</button>
                 </div>
               </div>
@@ -450,31 +492,119 @@
               <div class="panel-card">
                 <div class="card-head">
                   <div>
-                    <h2>Local / Cloud LLM Reactivity</h2>
-                    <p class="muted">Optional local Ollama (`qwen2.5:1.5b`) or Colab tunnel endpoint. Works without GPU too.</p>
+                    <h2>Local AI & Swarm</h2>
+                    <p class="muted">Use any Ollama or OpenAI-compatible model you have. Higher swarm levels make AI chatters reply nonstop.</p>
                   </div>
                   <label class="toggle-inline">
                     <input id="chk-llm" type="checkbox" />
-                    <span>Enable LLM</span>
+                    <span>Enable AI</span>
                   </label>
+                </div>
+
+                <div class="field">
+                  <label>AI Swarm & Reply Level</label>
+                  <div id="ai-swarm-pills" class="swarm-pills">
+                    <button class="model-chip" data-swarm="0" type="button">0 · Voice Only</button>
+                    <button class="model-chip" data-swarm="1" type="button">1 · Light</button>
+                    <button class="model-chip active" data-swarm="2" type="button">2 · Balanced</button>
+                    <button class="model-chip" data-swarm="3" type="button">3 · Swarm</button>
+                    <button class="model-chip" data-swarm="4" type="button">4 · Max Swarm</button>
+                  </div>
                 </div>
 
                 <div class="form-grid-2">
                   <div class="field">
-                    <label for="inp-llm-url">OpenAI-Compatible Endpoint</label>
-                    <input id="inp-llm-url" type="text" value="http://127.0.0.1:11434/v1/chat/completions" />
+                    <label for="sel-ai-mode">AI Mode</label>
+                    <select id="sel-ai-mode">
+                      <option value="hybrid">Hybrid (Packs → AI Swarm)</option>
+                      <option value="autonomous">AI Takeover (All AI)</option>
+                      <option value="reactive">Voice Only (On Mic/Cue)</option>
+                      <option value="off">Off (Packs Only)</option>
+                    </select>
                   </div>
                   <div class="field">
-                    <label for="inp-llm-model">Model Name</label>
-                    <input id="inp-llm-model" type="text" value="qwen2.5:1.5b" />
+                    <label for="inp-stream-topic">Stream Topic / Game</label>
+                    <input id="inp-stream-topic" type="text" value="Just Chatting / Gaming / Coding" placeholder="e.g. Elden Ring, Coding, IRL" />
                   </div>
                 </div>
-                <div class="field">
-                  <label for="inp-llm-key">API Key (optional, blank for local Ollama)</label>
-                  <input id="inp-llm-key" type="password" placeholder="Optional bearer token" />
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="inp-llm-model">Model Name</label>
+                    <input id="inp-llm-model" type="text" value="qwen2.5:1.5b" placeholder="Any local or cloud model name" />
+                  </div>
+                  <div class="field">
+                    <label>Suggested Fast Models</label>
+                    <div class="preset-model-row">
+                      <button class="model-chip" data-model="qwen2.5:1.5b" type="button">qwen2.5:1.5b</button>
+                      <button class="model-chip" data-model="qwen3:1.7b" type="button">qwen3:1.7b</button>
+                      <button class="model-chip" data-model="llama3.2:1b" type="button">llama3.2:1b</button>
+                      <button class="model-chip" data-model="gemma3:1b" type="button">gemma3:1b</button>
+                      <button class="model-chip" data-model="peakchat" type="button">peakchat</button>
+                    </div>
+                  </div>
                 </div>
+
                 <div class="row-actions">
-                  <button id="btn-save-llm" class="btn btn-outline btn-sm" type="button">Save AI Settings</button>
+                  <button id="btn-save-llm" class="btn btn-white btn-sm" type="button">Save AI Settings</button>
+                  <button id="btn-ai-ping" class="btn btn-outline btn-sm" type="button">Check Connection</button>
+                  <button id="btn-ai-warm" class="btn btn-outline btn-sm" type="button">Warm Model</button>
+                  <span id="ai-probe-status" class="muted small">Not checked yet</span>
+                </div>
+
+                <div class="ai-telemetry-box">
+                  <div class="ai-telemetry-top">
+                    <span id="ai-mix-label" class="mono-sm">AI: 0% · Pack: 100%</span>
+                    <span id="ai-speed-label" class="muted small">0.0 AI msg/s · 0.0 tok/s · Queue: 0</span>
+                  </div>
+                  <div class="ai-meter-track" title="Real-time percentage of AI-generated messages vs Pack messages">
+                    <div id="ai-meter-fill" class="ai-meter-fill" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <details class="advanced-fold">
+                  <summary>Advanced (Endpoint, API Key & Colab Fine-Tune)</summary>
+                  <div class="advanced-fold-body">
+                    <div class="form-grid-2">
+                      <div class="field">
+                        <label for="inp-llm-url">Ollama / OpenAI-Compatible Endpoint</label>
+                        <input id="inp-llm-url" type="text" value="http://127.0.0.1:11434/v1/chat/completions" />
+                      </div>
+                      <div class="field">
+                        <label for="inp-llm-key">API Key (optional)</label>
+                        <input id="inp-llm-key" type="password" placeholder="Blank for local Ollama" />
+                      </div>
+                    </div>
+                    <div class="form-grid-2">
+                      <div class="field">
+                        <label for="sel-colab-base">Base Colab Model (Optional Fine-Tune)</label>
+                        <select id="sel-colab-base">
+                          <option value="unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit">Qwen 2.5 1.5B Instruct</option>
+                          <option value="unsloth/Qwen3-1.7B-unsloth-bnb-4bit">Qwen 3 1.7B</option>
+                          <option value="unsloth/Llama-3.2-1B-Instruct-bnb-4bit">Llama 3.2 1B Instruct</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label>Colab Export</label>
+                        <div class="row-actions">
+                          <button id="btn-dl-dataset" class="btn btn-outline btn-sm" type="button">Dataset (.jsonl)</button>
+                          <button id="btn-dl-colab" class="btn btn-white btn-sm" type="button">Colab (.ipynb)</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Live Q&A Queue</h2>
+                    <p class="muted">Direct questions from chat when you pause to answer viewers.</p>
+                  </div>
+                </div>
+                <div id="qa-queue-list" class="qa-queue-list">
+                  <div class="muted small">Waiting for questions from chat...</div>
                 </div>
               </div>
             </section>
@@ -574,10 +704,16 @@
               <div class="panel-card">
                 <div class="card-head">
                   <div>
-                    <h2>Game-Safe Keyboard Hotkeys</h2>
-                    <p class="muted">Defaults to Numpad 1–8 so WASD and number slots never clash in games. Supports F13–F24 and Ctrl/Alt combos.</p>
+                    <h2>Stealth Global Windows Hotkeys</h2>
+                    <p class="muted">Works system-wide even inside fullscreen games or with no panel UI open. Stage 0–10 stealth keys: Ctrl+Shift+0..9 &amp; Ctrl+Shift+= (Stage 10).</p>
                   </div>
-                  <button id="btn-reset-hotkeys" class="btn btn-outline btn-sm" type="button">Reset Defaults</button>
+                  <div class="row-actions">
+                    <label class="toggle-inline">
+                      <input id="chk-global-hotkeys" type="checkbox" checked />
+                      <span>Global Windows Keys</span>
+                    </label>
+                    <button id="btn-reset-hotkeys" class="btn btn-outline btn-sm" type="button">Reset Defaults</button>
+                  </div>
                 </div>
                 <div id="hotkey-list" class="hotkey-list"></div>
               </div>
@@ -625,9 +761,57 @@
                   <div class="setting-row">
                     <div>
                       <div class="setting-title">Streamer Name</div>
-                      <div class="muted small">Used to replace {streamer} tags in chat packs.</div>
+                      <div class="muted small">Replaces {streamer} tags respectfully according to Name Frequency below.</div>
                     </div>
                     <input id="inp-streamer" class="setting-control" type="text" value="Streamer" />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Name Mention Cap (<span id="val-name-rate">8%</span>)</div>
+                      <div class="muted small">Limits how often chat drops your name vs saying "bro" / "u" naturally.</div>
+                    </div>
+                    <input id="inp-name-rate" class="setting-control" type="range" min="0" max="0.4" step="0.02" value="0.08" />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Wearing Headphones / Headset</div>
+                      <div class="muted small">Off by default so chat NEVER asks "what headphones u using" if you aren't wearing them.</div>
+                    </div>
+                    <input id="chk-headphones" class="mono-check" type="checkbox" />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Facecam / Camera Active</div>
+                      <div class="muted small">Turn off for no-cam streams to filter out camera/lighting comments.</div>
+                    </div>
+                    <input id="chk-camera" class="mono-check" type="checkbox" checked />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Block Other Streamer References</div>
+                      <div class="muted small">Filters random chatter about other big creators so chat stays focused on you.</div>
+                    </div>
+                    <input id="chk-block-streamers" class="mono-check" type="checkbox" checked />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Blocked Words (comma separated)</div>
+                      <div class="muted small">Extra words or topics you want hidden from generated &amp; pack chat.</div>
+                    </div>
+                    <input id="inp-blocked-terms" class="setting-control" type="text" placeholder="e.g. speed, xqc, spoilers" />
+                  </div>
+
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">Stealth Live UI (Hide Key Hints)</div>
+                      <div class="muted small">Hides shortcut labels &amp; pad flashes in the panel for clean recording/live use.</div>
+                    </div>
+                    <input id="chk-stealth-hints" class="mono-check" type="checkbox" />
                   </div>
 
                   <div class="setting-row">

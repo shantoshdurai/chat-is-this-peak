@@ -52,6 +52,10 @@ export type BadgeType =
 
 export type SlideAnimation = 'slide-right' | 'slide-left' | 'slide-up';
 
+export type AiDirectorMode = 'off' | 'reactive' | 'hybrid' | 'autonomous';
+
+export type StageFilterMode = 'all' | 'questions_only' | 'ai_focus' | 'reactions_only';
+
 export interface EmoteRef {
   id: string;
   code: string;
@@ -178,7 +182,9 @@ export interface TimelineEvent {
     | 'gaslight'
     | 'debate'
     | 'poll'
-    | 'pause_reading';
+    | 'pause_reading'
+    | 'qa_burst'
+    | 'stage';
   value?: string;
   count?: number;
 }
@@ -192,7 +198,20 @@ export interface EngineSettings {
   subGrowthPerMin: number;
   speed: number;
   mood: Mood;
+  stage: number;
+  stageFilter: StageFilterMode;
+  aiMode: AiDirectorMode;
+  aiSwarmLevel?: number;
   streamerName: string;
+  streamTopic: string;
+  nameMentionRate: number;
+  questionRate: number;
+  wearingHeadphones: boolean;
+  hasCamera: boolean;
+  blockOtherStreamers: boolean;
+  blockedTerms: string;
+  hideShortcutHints: boolean;
+  globalHotkeysEnabled: boolean;
   showHud: boolean;
   showSubBox: boolean;
   showSimulatedBadge: boolean;
@@ -210,6 +229,20 @@ export interface EngineSettings {
   llmEnabled: boolean;
 }
 
+export interface AiDirectorStatus {
+  mode: AiDirectorMode;
+  phase: 'pack_warmup' | 'ai_live' | 'offline_rules';
+  connected: boolean;
+  warmed: boolean;
+  model: string;
+  generatedCount: number;
+  aiPercent: number;
+  aiMsgsPerSec: number;
+  modelTps: number;
+  queueDepth: number;
+  lastError?: string;
+}
+
 export interface OverlayState {
   settings: EngineSettings;
   poll: LivePoll | null;
@@ -219,6 +252,8 @@ export interface OverlayState {
   msgsPerSec: number;
   activeEmoteCount: number;
   activePackCount: number;
+  aiStatus: AiDirectorStatus;
+  recentQuestions: Array<{ id: string; user: string; text: string; ts: number }>;
 }
 
 export type ServerWsEvent =
