@@ -1,5 +1,52 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
 import type { EngineSettings, Mood, StageFilterMode } from '../shared/types.js';
 import { isMessageSafe } from './packs.js';
+
+let ollamaBootPromise: Promise<boolean> | null = null;
+
+export async function ensureOllamaRunning(endpoint: string): Promise<boolean> {
+  if (!isOllamaLike(endpoint)) return true;
+  const baseUrl = getOllamaBaseUrl(endpoint);
+  try {
+    const r = await fetch(`${baseUrl}/api/tags`, { signal: AbortSignal.timeout(1200) });
+    if (r.ok) return true;
+  } catch {
+    // Not running yet — try auto-launching local Ollama
+  }
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(baseUrl)) return false;
+  if (ollamaBootPromise) return ollamaBootPromise;
+
+  ollamaBootPromise = (async () => {
+    const candidates = [
+      process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe') : '',
+      'ollama'
+    ].filter(Boolean);
+    const bin = candidates.find((c) => c === 'ollama' || fs.existsSync(c));
+    if (!bin) return false;
+    try {
+      const child = spawn(bin, ['serve'], { detached: true, stdio: 'ignore', windowsHide: true });
+      child.unref();
+    } catch {
+      return false;
+    }
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      try {
+        const r = await fetch(`${baseUrl}/api/tags`, { signal: AbortSignal.timeout(1000) });
+        if (r.ok) return true;
+      } catch {
+        // wait
+      }
+    }
+    return false;
+  })().finally(() => {
+    ollamaBootPromise = null;
+  });
+
+  return ollamaBootPromise;
+}
 
 export interface VoiceContext {
   recentChat?: string[];
@@ -406,6 +453,29 @@ export function detectVoiceIntentLocal(
     };
   }
 
+  // 8.5 Say my name / identity check
+  if (/\b(say my name|what'?s my name|who am i|do you know me)\b/i.test(t)) {
+    const sName = (streamerName || 'Streamer').trim();
+    const sUp = sName.toUpperCase();
+    const namePool = [
+      `W ${sUp}`,
+      `${sName.toLowerCase()} lock in`,
+      `ITS ${sUp} 💀`,
+      `bro thinks hes heisenberg`,
+      `YO ${sUp}`,
+      `${sName} is live`,
+      `we know u ${sName.toLowerCase()}`,
+      `${sUp} GANG`
+    ];
+    return {
+      source: 'local-rules',
+      detectedIntent: 'say_name',
+      mood: 'hype',
+      messages: [...namePool].sort(() => Math.random() - 0.5).slice(0, 7),
+      latencyMs: Date.now() - start
+    };
+  }
+
   // 9. Direct question to chat ("chat", "guys", "what do you", "who", "why", "how")
   if (/\b(chat|guys|what|why|how|who|tell me|help)\b/.test(t) || t.endsWith('?')) {
     const pool = [
@@ -456,7 +526,7 @@ function getOllamaBaseUrl(endpoint: string): string {
   }
 }
 
-const PLACEHOLDER_LINE_RE = /^(?:line|msg|message|comment|item|text|example)\s*#?\d*$/i;
+const PLACEHOLDER_LINE_RE = /^(?:line|msg|message|comment|item|text|example)\s*#?\d*$|^streamer(?:\s+name)?$/i;
 const REPEATED_WORD_SPAM_RE = /\b([a-z]{3,})\b(?:[\s,!?]+\1\b){2,}/i;
 
 export function normalizeSpeechTranscript(raw: string): string {
@@ -502,7 +572,8 @@ export function sanitizeAiLines(
   lines: unknown[],
   settings: EngineSettings,
   seenKeys?: Set<string>,
-  maxLines = 12
+  maxLines = 12,
+  allowAllNameMentions = false
 ): string[] {
   const out: string[] = [];
   const localSeen = new Set<string>();
@@ -510,7 +581,7 @@ export function sanitizeAiLines(
   const openerCounts = new Map<string, number>();
   const phraseCounts = new Map<string, number>();
   let nameMentions = 0;
-  const maxNameMentions = Math.max(0, Math.round(maxLines * (settings.nameMentionRate ?? 0.08)));
+  const maxNameMentions = allowAllNameMentions ? maxLines : Math.max(0, Math.round(maxLines * (settings.nameMentionRate ?? 0.08)));
   const sNameLower = (settings.streamerName || '').trim().toLowerCase();
 
   for (const rawItem of lines) {
@@ -664,6 +735,10 @@ export async function generateVoiceReaction(
         Boolean(choiceOptions) ||
         clean.includes('?') ||
         /\b(vote|pick|choose|opinion|think|should i|which|rate|who wins|prefer)\b/i.test(clean);
+      const asksName = /\b(say my name|what'?s my name|who am i|do you know me)\b/i.test(clean);
+      const personaNote = (settings.streamerPersona || '').trim()
+        ? `About ${settings.streamerName} (know them casually like longtime regulars — vibe/slang/personal inside jokes, do NOT recite bio or spam project/GitHub names): ${settings.streamerPersona!.trim().slice(0, 500)}`
+        : '';
       const gearNotes = [
         !settings.wearingHeadphones ? 'Do NOT mention headphones, headsets, or earphones.' : '',
         !settings.hasCamera ? 'Do NOT mention webcam, haircut, room, or lighting.' : '',
@@ -679,23 +754,18 @@ export async function generateVoiceReaction(
 
       const isAmbient = context?.mode === 'ambient';
       const targetCount = isAmbient ? 3 : 7;
-      const prompt = `Streamer "${settings.streamerName}" (${settings.streamTopic || 'Live Stream'}, Stage ${settings.stage ?? 5}/10) JUST said (via voice STT, may have small typos): "${clean}"
-${choiceOptions ? `Options detected: ${choiceOptions.map((o) => `"${o}"`).join(', ')} — viewers MUST argue/vote for ALL options!` : ''}
-${recentLinesBlock ? `${recentLinesBlock}\n` : ''}
-${isAmbient ? 'Mode: AMBIENT (drop only 3 subtle, natural viewer comments that blend into normal chat — do NOT spam or repeat).' : `Mode: FOCUS (drop ${targetCount} varied, authentic viewer reactions directly answering the streamer).`}
-Example JSON format (invent NEW lines, NEVER copy these words or write "line1"):
-{"corrected":"Ws in the chat","mood":"hype","debateSplit":false,"pinText":"Drop Ws in chat!","pollOptions":[],"messages":["W","WWWW","W STREAMER","chat locked in","massive W ngl","lets gooo"]}
-
+      const prompt = `Creator "${settings.streamerName}" (${settings.streamTopic || 'Live Stream'}, Stage ${settings.stage ?? 5}/10) JUST said: "${clean}"
+${personaNote ? `${personaNote}\n` : ''}${choiceOptions ? `Options detected: ${choiceOptions.map((o) => `"${o}"`).join(', ')} — viewers MUST argue/vote for ALL options!\n` : ''}${asksName ? `IMPORTANT: "${settings.streamerName}" asked chat to say their name — chat MUST hype up "${settings.streamerName}" (like "W ${settings.streamerName}", "${settings.streamerName.toLowerCase()} lock in", "yo ${settings.streamerName.toLowerCase()}")!\n` : ''}${recentLinesBlock ? `${recentLinesBlock}\n` : ''}${isAmbient ? 'Mode: AMBIENT (drop only 3 subtle, natural viewer comments that blend into normal chat — do NOT spam or repeat).' : `Mode: FOCUS (drop ${targetCount} varied, authentic viewer reactions directly answering "${settings.streamerName}").`}
 Return ONLY valid JSON with ${targetCount} varied viewer messages:
 {
-  "corrected": "clean fixed version of what streamer meant",
+  "corrected": "${clean.replace(/"/g, "'")}",
   "mood": "hype|fail|funny|chaos|questions|debate_yes|debate_no|gaslight|ambient",
   "debateSplit": ${Boolean(choiceOptions)},
   "pinText": "",
   "pollOptions": ${choiceOptions ? JSON.stringify(choiceOptions.map((o) => o.toUpperCase())) : '[]'},
   "messages": []
 }
-Rules: 1-7 words each, lowercase/ALL CAPS mix, NO periods, every message must start differently, max ${Math.round((settings.nameMentionRate ?? 0.08) * 100)}% name drops. ${isQuestionOrOpinion ? 'Set "pinText" to a short <=50 char banner for the question/vote, and "pollOptions" to 2-4 choices if asking a choice.' : ''} ${gearNotes}`;
+Rules: 1-7 words each, lowercase/ALL CAPS mix, NO periods, NEVER write placeholders like "Streamer" or "Ws, not Ws", every message must start differently${asksName ? '' : `, max ${Math.round((settings.nameMentionRate ?? 0.08) * 100)}% name drops`}. ${isQuestionOrOpinion ? 'Set "pinText" to a short <=50 char banner for the question/vote, and "pollOptions" to 2-4 choices if asking a choice.' : ''} ${gearNotes}`;
 
       const parsed = await callLocalChatJson(
         settings,
@@ -706,7 +776,7 @@ Rules: 1-7 words each, lowercase/ALL CAPS mix, NO periods, every message must st
       );
 
       if (parsed && Array.isArray(parsed.messages)) {
-        const cleanedMsgs = sanitizeAiLines(parsed.messages, settings, context?.seenKeys, isAmbient ? 3 : 8);
+        const cleanedMsgs = sanitizeAiLines(parsed.messages, settings, context?.seenKeys, isAmbient ? 3 : 8, asksName);
         if (cleanedMsgs.length >= (isAmbient ? 1 : 3)) {
           const validMoods: Mood[] = [
             'ambient',
@@ -776,18 +846,23 @@ export async function generateAutonomousBatch(
     seenKeys: Set<string>;
     focus?: 'conversation' | 'qa_spotlight' | 'hype_wave';
     stageFilter?: StageFilterMode;
+    topicFocus?: string;
   },
   settings: EngineSettings
 ): Promise<{ messages: string[]; mood: Mood } | null> {
   if (!settings.llmEnabled || !settings.llmEndpoint || !settings.llmModel) return null;
 
-  const focusHint =
-    context.focus === 'qa_spotlight' || context.stageFilter === 'questions_only'
+  const focusHint = context.topicFocus
+    ? `SUSTAINED TOPIC FOCUS: The streamer just talked about "${context.topicFocus}". Every viewer message MUST react to, joke about, debate, or reply to other chatters specifically about "${context.topicFocus}" with fresh angles!`
+    : context.focus === 'qa_spotlight' || context.stageFilter === 'questions_only'
       ? 'At least 80% of lines MUST be fresh, varied, quirky or intriguing QUESTIONS directed at the streamer (without using their name on every line).'
       : context.focus === 'hype_wave' || settings.stage >= 8
         ? 'High-energy pop-off/chaos reactions continuing the current chat hype.'
         : 'Continue the ongoing conversation organically: have chatters reply with @username to recent messages, ask 2-3 weird/curious questions, drop callbacks to what the streamer said, and never repeat phrasing.';
 
+  const personaNote = (settings.streamerPersona || '').trim()
+    ? `About ${settings.streamerName} (know them casually like longtime regulars — personal vibe, humor & background, do NOT recite facts verbatim or spam project/GitHub names): ${settings.streamerPersona!.trim().slice(0, 500)}`
+    : '';
   const gearNotes = [
     !settings.wearingHeadphones ? 'Do NOT mention headphones, headsets, or earbuds.' : '',
     !settings.hasCamera ? 'Do NOT mention webcam, haircut, or camera.' : '',
@@ -797,7 +872,7 @@ export async function generateAutonomousBatch(
     .join(' ');
 
   const prompt = `You simulate a realistic live Twitch/YouTube chatroom (Stage ${settings.stage}/10 energy, Topic: "${settings.streamTopic || 'Live Stream'}", Streamer: "${settings.streamerName}").
-Streamer recently said: ${context.recentSpeech.length ? context.recentSpeech.slice(-3).join(' | ') : '(vibing / silent focus)'}
+${personaNote ? `${personaNote}\n` : ''}Streamer recently said: ${context.recentSpeech.length ? context.recentSpeech.slice(-3).join(' | ') : '(vibing / silent focus)'}
 Recent chat:
 ${context.recentChat.slice(-14).join('\n') || '(stream starting)'}
 
@@ -834,8 +909,11 @@ export async function pingLocalAi(settings: EngineSettings, warmModel = false): 
   const models: string[] = [];
 
   try {
+    if (isOllama) {
+      await ensureOllamaRunning(settings.llmEndpoint);
+    }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => controller.abort(), 10000);
     try {
       if (isOllama) {
         const res = await fetch(`${getOllamaBaseUrl(settings.llmEndpoint)}/api/tags`, { signal: controller.signal });

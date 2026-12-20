@@ -224,6 +224,8 @@ export class ChatEngine extends EventEmitter {
   private temporaryMoodUntil = 0;
   private readingPauseUntil = 0;
   private ambientSuppressedUntil = 0;
+  private speechFocusUntil = 0;
+  private speechFocusText = '';
 
   private poll: LivePoll | null = null;
   private pinnedMessage: { user: string; text: string } | null = null;
@@ -273,6 +275,7 @@ export class ChatEngine extends EventEmitter {
       stageFilter: 'all',
       aiMode: 'hybrid',
       streamerName: 'Streamer',
+      streamerPersona: '',
       streamTopic: 'Just Chatting / Gaming / Coding',
       nameMentionRate: 0.08,
       questionRate: 0.28,
@@ -1502,14 +1505,22 @@ export class ChatEngine extends EventEmitter {
     pollOptions?: string[];
     pinText?: string;
     mode?: 'ambient' | 'focus';
+    focusTopic?: string;
   }): void {
     const isFocus = opts.mode !== 'ambient';
     this.boostExcitement(isFocus ? 2.4 : 0.8);
     this.temporaryMood = opts.mood;
-    this.temporaryMoodUntil = Date.now() + (isFocus ? 8000 : 4000);
+    this.temporaryMoodUntil = Date.now() + (isFocus ? 30000 : 4000);
     if (isFocus) {
-      // Briefly quiet random DOOMSDAY/pack filler so chat visibly reacts to the streamer
-      this.ambientSuppressedUntil = Date.now() + 4500;
+      // Briefly quiet random pack filler and hold a 30s AI topic wave on what the streamer said
+      this.ambientSuppressedUntil = Date.now() + 5000;
+      if (opts.focusTopic) {
+        this.speechFocusText = opts.focusTopic.slice(0, 120);
+        this.speechFocusUntil = Date.now() + 30000;
+        if (this.settings.llmEnabled) {
+          void this.tickAiDirector(true);
+        }
+      }
     }
 
     if (opts.pinText) {
@@ -1776,15 +1787,18 @@ export class ChatEngine extends EventEmitter {
     this.emitState();
   }
 
-  private async tickAiDirector(): Promise<void> {
+  private async tickAiDirector(force = false): Promise<void> {
     if (!this.settings.running || this.aiBusy) return;
+    if (!this.settings.llmEnabled) return;
+
+    const inSpeechFocus = Date.now() < this.speechFocusUntil && Boolean(this.speechFocusText);
     const swarmLvl = this.settings.aiSwarmLevel ?? 2;
-    if (swarmLvl <= 0) return;
-    if (!this.settings.llmEnabled || (this.settings.aiMode !== 'hybrid' && this.settings.aiMode !== 'autonomous')) {
+    if (!inSpeechFocus && swarmLvl <= 0) return;
+    if (!inSpeechFocus && this.settings.aiMode !== 'hybrid' && this.settings.aiMode !== 'autonomous') {
       return;
     }
-    // Hybrid mode waits for 12 warmup messages so stream starts naturally with pack chat, then hands over to AI!
-    if (this.settings.aiMode === 'hybrid' && this.sessionMsgCount < 12) {
+    // Hybrid mode waits for 12 warmup messages unless a 30s voice focus wave is active
+    if (!inSpeechFocus && this.settings.aiMode === 'hybrid' && this.sessionMsgCount < 12) {
       return;
     }
 
@@ -1795,8 +1809,10 @@ export class ChatEngine extends EventEmitter {
       { minGapMs: 1800, queueCap: 16, replyProb: 0.52 },
       { minGapMs: 1100, queueCap: 24, replyProb: 0.68 }
     ];
-    const prof = levelProfiles[Math.max(0, Math.min(4, Math.round(swarmLvl)))];
-    if (Date.now() - this.lastAiTickAt < prof.minGapMs) return;
+    const prof = inSpeechFocus
+      ? { minGapMs: 1300, queueCap: 22, replyProb: 0.55 }
+      : levelProfiles[Math.max(0, Math.min(4, Math.round(swarmLvl)))];
+    if (!force && Date.now() - this.lastAiTickAt < prof.minGapMs) return;
     if (this.aiQueue.length >= prof.queueCap) return;
 
     this.lastAiTickAt = Date.now();
@@ -1812,7 +1828,8 @@ export class ChatEngine extends EventEmitter {
         {
           ...this.getAiContext(),
           focus,
-          stageFilter: this.settings.stageFilter
+          stageFilter: this.settings.stageFilter,
+          topicFocus: inSpeechFocus ? this.speechFocusText : undefined
         },
         this.settings
       );

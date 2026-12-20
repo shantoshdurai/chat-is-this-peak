@@ -32,11 +32,18 @@ const STATIC_MIME: Record<string, string> = {
   '.ico': 'image/x-icon'
 };
 
-function findEdgeExe(): string | null {
+function findAppBrowserExe(): string | null {
+  const localApp = process.env.LOCALAPPDATA || '';
+  const progFiles = process.env['ProgramFiles'] || 'C:\\Program Files';
+  const progFiles86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
   const candidates = [
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-  ];
+    path.join(progFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(progFiles86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    localApp ? path.join(localApp, 'Google', 'Chrome', 'Application', 'chrome.exe') : '',
+    path.join(progFiles, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),
+    path.join(progFiles86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    path.join(progFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe')
+  ].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }
@@ -45,13 +52,21 @@ function findEdgeExe(): string | null {
 
 function launchPanelAppWindow(): void {
   const url = `http://${HOST}:${PORT}/panel`;
-  const edge = findEdgeExe();
-  if (process.platform === 'win32' && edge) {
-    const profileDir = path.join(process.env.TEMP || process.cwd(), 'PeakChatPanelProfile');
-    spawn(edge, [`--app=${url}`, `--user-data-dir=${profileDir}`, '--window-size=1380,860'], {
-      detached: true,
-      stdio: 'ignore'
-    }).unref();
+  const browserExe = findAppBrowserExe();
+  if (process.platform === 'win32' && browserExe) {
+    const profileDir = path.join(process.env.TEMP || process.cwd(), 'PeakChatChromePanelProfile');
+    spawn(
+      browserExe,
+      [
+        `--app=${url}`,
+        `--user-data-dir=${profileDir}`,
+        '--window-size=1380,860',
+        '--disable-extensions',
+        '--no-first-run',
+        '--no-default-browser-check'
+      ],
+      { detached: true, stdio: 'ignore' }
+    ).unref();
     return;
   }
   if (process.platform === 'win32') {
@@ -61,19 +76,27 @@ function launchPanelAppWindow(): void {
 
 function launchAlwaysOnTopHud(): boolean {
   const url = `http://${HOST}:${PORT}/overlay?bg=dark`;
-  const edge = findEdgeExe();
-  if (process.platform !== 'win32' || !edge) return false;
+  const browserExe = findAppBrowserExe();
+  if (process.platform !== 'win32' || !browserExe) return false;
 
-  const profileDir = path.join(process.env.TEMP || process.cwd(), 'PeakChatHudProfile');
+  const profileDir = path.join(process.env.TEMP || process.cwd(), 'PeakChatChromeHudProfile');
   const child = spawn(
-    edge,
-    [`--app=${url}`, `--user-data-dir=${profileDir}`, '--window-size=400,660', '--window-position=24,60'],
+    browserExe,
+    [
+      `--app=${url}`,
+      `--user-data-dir=${profileDir}`,
+      '--window-size=400,660',
+      '--window-position=24,60',
+      '--disable-extensions',
+      '--no-first-run',
+      '--no-default-browser-check'
+    ],
     { detached: true, stdio: 'ignore' }
   );
   const pid = child.pid;
   child.unref();
 
-  // Pin the spawned Edge App window Always-On-Top (HWND_TOPMOST) so single-monitor users see chat over borderless games
+  // Pin the spawned App window Always-On-Top (HWND_TOPMOST) so single-monitor users see chat over borderless games
   const psScript = `
 Add-Type -TypeDefinition @"
 using System;
@@ -87,7 +110,7 @@ public class WinTop {
 "@
 for ($i = 0; $i -lt 25; $i++) {
   Start-Sleep -Milliseconds 250
-  $procs = Get-Process msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*Chat, Is This Peak*" }
+  $procs = Get-Process chrome,brave,msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*Chat, Is This Peak*" }
   if ($procs) {
     foreach ($p in $procs) {
       [WinTop]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 3) | Out-Null
@@ -484,7 +507,8 @@ async function bootstrap() {
               pollQuestion: reaction.pollQuestion,
               pollOptions: reaction.pollOptions,
               pinText: reaction.pinText,
-              mode
+              mode,
+              focusTopic: reaction.correctedTranscript || transcript
             });
           }
           sendJson(res, 200, reaction);

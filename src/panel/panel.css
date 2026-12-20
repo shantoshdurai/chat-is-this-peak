@@ -65,7 +65,9 @@ body {
   align-items: center;
   justify-content: center;
   color: var(--white);
-  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
 }
 
 .rail-brand svg {
@@ -360,7 +362,7 @@ body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 370px;
+  grid-template-columns: minmax(420px, 1fr) var(--preview-w, 370px);
 }
 
 .workspace {
@@ -812,8 +814,8 @@ body.stealth-hints .pad-card.fired {
 
 .events-quick-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
 }
 
 .event-pill {
@@ -997,11 +999,55 @@ body.stealth-hints .pad-card.fired {
 
 /* ==================== RIGHT OBS OVERLAY PREVIEW (Concept B) ==================== */
 .preview-pane {
+  position: relative;
   border-left: 1px solid var(--border);
   background: #08080a;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 260px;
+}
+
+.preview-resizer {
+  position: absolute;
+  left: -4px;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  z-index: 30;
+}
+
+.preview-resizer::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 120ms ease, height 120ms ease;
+}
+
+.preview-resizer:hover::after,
+.preview-resizer.dragging::after {
+  background: #ffffff;
+  height: 64px;
+}
+
+.preview-stretch-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.preview-stretch-wrap input[type='range'] {
+  width: 86px;
 }
 
 .preview-head {
@@ -1066,6 +1112,60 @@ body.stealth-hints .pad-card.fired {
   height: 100%;
   background: #ffffff;
   transition: width 0.35s ease;
+}
+
+.voice-controls-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.voice-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.transcript-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.swarm-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.swarm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.swarm-header label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ai-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.studio-voice-card,
+.studio-ai-card {
+  gap: 13px;
 }
 
 .advanced-fold {
@@ -1548,6 +1648,12 @@ kbd {
   gap: 16px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
+}
+
+.setting-row-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
 
 .setting-row:last-child {

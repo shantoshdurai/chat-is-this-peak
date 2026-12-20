@@ -2,8 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { createRequire } from 'module';
+import { buildAppIcons } from './generate-icon.mjs';
 
 const require = createRequire(import.meta.url);
+const { rcedit } = require('rcedit');
 const root = process.cwd();
 const buildDir = path.join(root, 'build');
 const releaseDir = path.join(root, 'release');
@@ -70,9 +72,20 @@ fs.writeFileSync(
 console.log('[4/5] Generating Node SEA blob...');
 execFileSync(process.execPath, ['--experimental-sea-config', seaConfigPath], { stdio: 'inherit', cwd: root });
 
-console.log('[5/5] Injecting blob into ChatIsThisPeak.exe...');
+console.log('[5/5] Injecting icon + blob into ChatIsThisPeak.exe...');
+const icoPath = path.join(buildDir, 'app.ico');
+buildAppIcons(icoPath);
+
 const exePath = path.join(releaseDir, 'ChatIsThisPeak.exe');
 fs.copyFileSync(process.execPath, exePath);
+await rcedit(exePath, {
+  icon: icoPath,
+  'version-string': {
+    ProductName: 'Chat, Is This Peak?',
+    FileDescription: 'Local-first OBS stream chat engine',
+    CompanyName: 'ChatIsThisPeak'
+  }
+});
 
 const postjectBin = require.resolve('postject/dist/cli.js');
 execFileSync(

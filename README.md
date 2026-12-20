@@ -1,73 +1,42 @@
 # Chat, Is This Peak?
 
-Realistic, voice-reactive live stream chat simulator for **OBS Studio**, video skits, demos, and solo creators.
+Zero-viewer stream chat that actually behaves like one.  
+Built for **OBS Studio**, video skits, rehearsals, and solo creators.
 
-Built to feel like a real fast-moving multistream chat — with **staggered reaction delay (0.8–2.5s)**, **echo trains**, **270+ animated 7TV emotes**, **voice mic reactions**, **Adobe-style drag-scrubbing numbers**, **controller chords**, and **Bring-Your-Own-AI** JSON packs.
+```text
+Mic / Hotkeys / Packs ──▶ Local Engine (127.0.0.1:7777) ──▶ OBS Browser Source (/overlay)
+                                                          └── Control Panel (/panel)
+```
 
-> **Disclosure:** Built for skits, parodies, content creation, UI demos, and filmmaking. Includes an optional `"Simulated Chat"` disclosure pill in Settings. Not affiliated with YouTube, Twitch, Instagram, or 7TV.
-
----
-
-## Download & Run (Windows `.exe`)
-
-1. Download **`ChatIsThisPeak.exe`** from the [**Releases**](../../releases) page.
-2. Double-click **`ChatIsThisPeak.exe`** (if Windows SmartScreen prompts for an unsigned app, click **More info → Run anyway**).
-3. The server starts locally at `http://127.0.0.1:7777` and opens the Control Panel window automatically.
-
-*(Keep the small `ChatIsThisPeak` status window open while streaming/recording in OBS.)*
+> Built for skits, parodies, demos, and filmmaking. Includes an optional `Simulated Chat` tag in Settings. Not affiliated with YouTube, Twitch, Instagram, or 7TV.
 
 ---
 
-## How to Use in OBS Studio
+## Quick Start (Windows)
 
-1. Open **OBS Studio**.
-2. Under **Sources**, click **`+`** → choose **Browser**.
-3. Name it `Fake Stream Chat` and click **OK**.
-4. In the Control Panel, click **Copy OBS Source** (or paste this URL directly):
-   ```text
-   http://127.0.0.1:7777/overlay
-   ```
-5. Set the Browser Source properties:
-   - **Width:** `420` (or `360`–`500` depending on your layout)
-   - **Height:** `700`
-   - **FPS:** `30`
-   - **Custom CSS:** leave empty (transparent background is built in)
-   - Uncheck **"Shutdown source when not visible"** (prevents chat from resetting when switching OBS scenes)
-6. **Move & Resize anywhere in OBS:** Drag the red box anywhere on your OBS canvas, drag any corner handle to scale it, or hold **`Alt` + drag an edge** to crop. Username widths auto-shrink if you make the box narrow.
+1. Grab **`ChatIsThisPeak.exe`** from [**Releases**](../../releases) and double-click it.
+2. In **OBS Studio**: `Sources` → `+` → **Browser** → paste `http://127.0.0.1:7777/overlay`.
+3. Set `Width: 420`, `Height: 700`, `FPS: 30`, and uncheck *Shutdown source when not visible*.
 
-### Only Have 1 Monitor? (Live On-Screen Reader)
-
-If you play games on a single monitor and cannot keep OBS open beside your game:
-- Click **`Float HUD`** in the top-right bar of the Control Panel.
-- It opens a compact **Always-On-Top** floating chat window that stays pinned above Borderless Windowed games and apps so you can read and react to chat in real time (while OBS captures the transparent overlay cleanly).
+Single monitor? Click **Float HUD** in the top bar for an always-on-top chat window over fullscreen/borderless games.
 
 ---
 
-## Key Features
+## What It Does
 
-- **4 Stream Skins:**
-  - `YT + Twitch` — 2-column multistream feed with official YouTube/Twitch platform icons and live rolling white subscriber counter
-  - `7TV` — clean badge-sparse streamer chat with wide animated GIFs and gradient paints
-  - `YT` — circular profile avatars + YouTube Live member/mod badges + Super Chats
-  - `IG` — fading mobile live feed with join notices and floating hearts
-- **Realistic Chat Physics:**
-  - Self-exciting burst/lull pacing scaled sublinearly by viewer count
-  - **Adobe-style drag scrubbing** — click and drag horizontally on `Viewers`, `Subscribers`, or `+/m` to smoothly slide values up/down (hold `Shift` for faster, `Alt` for 1-by-1), or click once to type
-  - Staggered reaction latency (first chatter reacts after 0.8–2.5s), typo self-corrections (`thier` → `*their`), `<message deleted>` mod timeouts, and non-repeating emote cooldowns
-- **Voice Mic Listener + Optional Local AI:**
-  - Flip **Voice Mic Listener** ON at the bottom dock and speak naturally (e.g., *"Should I do it or not?"*) to trigger delayed chat waves and live Yes/No polls
-  - Optionally enable a local OpenAI-compatible model (like Ollama `qwen2.5:1.5b` on `127.0.0.1:11434`) in **Voice AI**
-- **Game-Safe Hotkeys & Controller Chords:**
-  - Defaults to `Numpad 1–8` (rebindable to `F13–F24` or `Ctrl/Alt` combos in **Hotkeys**) so it never clashes with WASD
-  - **Gamepad Chords:** Hold **`LB` + D-Pad / A / B / X / Y** mid-game to trigger Hype, Fail, Laugh, Chaos, Debate, or Gaslight
-- **BYO-AI Chat Packs:**
-  - Open **Packs** → click **Generate Prompt**, paste into ChatGPT / Gemini / Claude / DeepSeek with your own channel vibe/bio, and paste the JSON straight back into **Import & Merge Pack**
+- **Human timing, not random timers:** Self-exciting burst/lull waves, echo trains (`"6 7"`, `"L"` cascades), `0.8–2.5s` reaction delay, `*their` typo corrections, `<message deleted>` mod snipes, and a live rolling subscriber counter.
+- **Four skins + 1,000+ animated emotes:** Switch between `YT + Twitch`, `7TV`, `YT`, and `IG`. Drag-stretch the preview width from `260px` to `760px`, or drag numbers Adobe-style on `Viewers`, `Subscribers`, and `+/m`.
+- **Voice cues & local LLM (optional):**
+  - Offline speech capture triggers 2–4 option **live polls**, **pinned cards**, or **30-second chat waves** from what you just said (`"yellow or pink?"`, `"say my name"`, `"listening to chat"`).
+  - Point **AI Director** at any local model (Ollama `qwen2.5:1.5b`, `llama3.2:1b`, etc.) or OpenAI-compatible endpoint, set Swarm `0–4`, and add your own channel vibe in **Settings → Creator Context**.
+- **Game-safe controls:** Global Windows hotkeys (`Numpad 1–9`, `Ctrl+Shift+U` to unpin) and **Gamepad chords** (`LB + D-Pad / A / B / X / Y`), plus `Hide Keys` stealth mode.
+- **Bring-Your-Own-AI Packs:** Export a tailored prompt in **Packs**, generate fresh slang/lore in any LLM, and drop the JSON straight in.
 
 ---
 
-## Run from Source (Developers)
+## Run from Source
 
-Requires Node.js 20+:
+Requires **Node.js 20+** (and optionally Python + `moonshine-voice` / Ollama for offline voice & local AI):
 
 ```bash
 git clone https://github.com/shantoshdurai/chat-is-this-peak.git
@@ -76,7 +45,7 @@ npm install
 npm run dev
 ```
 
-Run tests or build the standalone `.exe` yourself:
+Tests & standalone `.exe` build:
 
 ```bash
 npm test

@@ -222,6 +222,9 @@ function syncUiFromState(state: OverlayState) {
   if (document.activeElement !== $('inp-blocked-terms')) {
     $<HTMLInputElement>('inp-blocked-terms').value = s.blockedTerms || '';
   }
+  if (document.activeElement !== $('inp-persona')) {
+    $<HTMLTextAreaElement>('inp-persona').value = s.streamerPersona || '';
+  }
 
   $<HTMLSelectElement>('sel-ai-mode').value = s.aiMode || 'hybrid';
   const swarmLvl = String(s.aiSwarmLevel ?? 2);
@@ -460,8 +463,22 @@ $('chk-block-streamers').addEventListener('change', (e) => {
 $('inp-blocked-terms').addEventListener('change', (e) => {
   patchSettings({ blockedTerms: (e.target as HTMLInputElement).value.trim() });
 });
+$('inp-persona').addEventListener('change', (e) => {
+  patchSettings({ streamerPersona: (e.target as HTMLTextAreaElement).value.trim() });
+});
 $('sel-ai-mode').addEventListener('change', (e) => {
-  patchSettings({ aiMode: (e.target as HTMLSelectElement).value as AiDirectorMode });
+  const mode = (e.target as HTMLSelectElement).value as AiDirectorMode;
+  patchSettings({
+    aiMode: mode,
+    ...(mode !== 'off' ? { llmEnabled: true } : {})
+  });
+});
+$('chk-llm').addEventListener('change', (e) => {
+  const enabled = (e.target as HTMLInputElement).checked;
+  patchSettings({ llmEnabled: enabled });
+  if (enabled) {
+    void runAiProbe(true);
+  }
 });
 $('inp-stream-topic').addEventListener('change', (e) => {
   patchSettings({ streamTopic: (e.target as HTMLInputElement).value.trim() || 'Live Stream' });
@@ -1629,4 +1646,59 @@ function connectWs() {
 
 setObsUrl();
 syncPadKeyBadges();
+
+// ==================== STRETCH / RESIZE CHAT PREVIEW ====================
+const contentGridEl = document.querySelector<HTMLElement>('.content-grid');
+const previewResizerEl = $('preview-resizer');
+const previewSliderEl = $<HTMLInputElement>('rng-preview-width');
+const previewWidthValEl = $('preview-width-val');
+const overlayIframeEl = $('overlay-preview');
+
+function applyPreviewWidth(px: number, persist = true) {
+  const maxAllowed = Math.max(360, Math.min(820, window.innerWidth - 460));
+  const clamped = Math.round(Math.max(260, Math.min(maxAllowed, px)));
+  contentGridEl?.style.setProperty('--preview-w', `${clamped}px`);
+  previewSliderEl.value = String(clamped);
+  previewWidthValEl.textContent = `${clamped}px`;
+  if (persist) {
+    try {
+      localStorage.setItem('citp_preview_width', String(clamped));
+    } catch {
+      // ignore
+    }
+  }
+}
+
+try {
+  const savedW = Number(localStorage.getItem('citp_preview_width'));
+  if (savedW >= 260) applyPreviewWidth(savedW, false);
+} catch {
+  // ignore
+}
+
+previewSliderEl.addEventListener('input', () => {
+  applyPreviewWidth(Number(previewSliderEl.value));
+});
+
+previewResizerEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  previewResizerEl.classList.add('dragging');
+  overlayIframeEl.style.pointerEvents = 'none';
+  const startX = e.clientX;
+  const startW = Number(previewSliderEl.value) || 370;
+
+  const onMove = (ev: PointerEvent) => {
+    const delta = startX - ev.clientX;
+    applyPreviewWidth(startW + delta);
+  };
+  const onUp = () => {
+    previewResizerEl.classList.remove('dragging');
+    overlayIframeEl.style.pointerEvents = '';
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+});
+
 connectWs();

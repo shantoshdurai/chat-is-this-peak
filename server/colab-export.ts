@@ -164,8 +164,8 @@ export function generateColabNotebookJson(
         cell_type: 'markdown',
         metadata: {},
         source: [
-          '# Chat, Is This Peak? — Local Stream Chat QLoRA Trainer (4GB VRAM Ready)\n',
-          'Fine-tunes a super fast **1.5B / 1.7B** model on free Google Colab T4 so it outputs instant zero-slop JSON chat waves on an RTX 2050 (80-110 tok/s, ~1.2 GB VRAM).\n\n',
+          '# Chat, Is This Peak? — Local Stream Chat QLoRA Trainer\n',
+          'Fine-tunes a compact **1.5B / 1.7B** model on free Google Colab T4 so it outputs fast JSON chat waves in Ollama.\n\n',
           '**Steps:**\n',
           '1. Set Runtime → Change runtime type → **T4 GPU**.\n',
           '2. Upload your exported `peakchat_dataset.jsonl` when prompted.\n',
@@ -204,7 +204,7 @@ export function generateColabNotebookJson(
           'from trl import SFTTrainer\n',
           'from transformers import TrainingArguments\n',
           'import torch\n\n',
-          `model_name = "${safeModel}"  # Fits easily in 4GB RTX 2050 VRAM after Q4_K_M export\n`,
+          `model_name = "${safeModel}"  # Lightweight 4-bit base for fast consumer-GPU inference\n`,
           'model, tokenizer = FastLanguageModel.from_pretrained(\n',
           '    model_name=model_name,\n',
           '    max_seq_length=768,\n',
@@ -258,7 +258,7 @@ export function generateColabNotebookJson(
         metadata: {},
         outputs: [],
         source: [
-          '# Export Q4_K_M GGUF directly for RTX 2050 + Ollama\n',
+          '# Export Q4_K_M GGUF for Ollama\n',
           'model.save_pretrained_gguf("peakchat_gguf", tokenizer, quantization_method="q4_k_m")\n\n',
           'modelfile = """FROM ./unsloth.Q4_K_M.gguf\n',
           'PARAMETER temperature 0.9\n',

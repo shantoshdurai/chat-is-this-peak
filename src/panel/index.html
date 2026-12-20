@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Chat, Is This Peak?</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' rx='16' fill='%2309090b' stroke='rgba(255,255,255,0.22)' stroke-width='2'/%3E%3Cpath d='M43.2 21.6a14.5 14.5 0 1 0 0 20.8' fill='none' stroke='%23ffffff' stroke-width='7.2' stroke-linecap='round'/%3E%3Crect x='40' y='28.5' width='7' height='7' rx='2' fill='%23ffffff'/%3E%3C/svg%3E"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -17,8 +22,9 @@
       <!-- LEFT SLIM ICON RAIL (Concept B) -->
       <aside class="rail" aria-label="Primary navigation">
         <div class="rail-brand" title="Chat, Is This Peak?">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 17l5.5-9.5L13 15l3.5-5.5L21 17" />
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M16.5 7.2a6.4 6.4 0 1 0 0 9.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+            <rect x="15.2" y="10.4" width="3.2" height="3.2" rx="0.9" fill="currentColor" />
           </svg>
         </div>
 
@@ -458,42 +464,46 @@
 
             <!-- ==================== TAB 2: VOICE & LOCAL AI ==================== -->
             <section id="tab-voice" class="tab-panel">
-              <div class="panel-card">
+              <div class="panel-card studio-voice-card">
                 <div class="card-head">
                   <div>
-                    <h2>Live Voice Listener & Choice Detector</h2>
-                    <p class="muted">Detects "yellow or pink", "left or right", "answer questions", "stage 7", or audio checks in real time.</p>
+                    <h2>Voice Capture</h2>
+                    <p class="muted">Offline Moonshine mic listens quietly in Ambient mode, or snaps into 30s focus on Cue.</p>
                   </div>
                   <span id="voice-status" class="mono-pill">OFF</span>
                 </div>
 
-                <div class="row-actions">
-                  <button id="btn-mic-toggle" class="btn btn-white" type="button">Ambient AI Listen</button>
-                  <button id="btn-mic-cue" class="btn btn-outline" type="button" title="Capture your next line right now for a full focused chat reaction">Cue: React To Me Now</button>
-                  <button id="btn-loud-toggle" class="btn btn-outline" type="button">Loud Yell Auto-React: OFF</button>
-                  <button id="btn-voice-qa" class="btn btn-outline" type="button">Trigger Q&A Burst</button>
+                <div class="voice-controls-bar">
+                  <div class="voice-btn-group">
+                    <button id="btn-mic-toggle" class="btn btn-white" type="button">Ambient AI Listen</button>
+                    <button id="btn-mic-cue" class="btn btn-outline" type="button" title="Capture your next line right now for a full focused chat reaction">Cue: React To Me Now</button>
+                    <button id="btn-loud-toggle" class="btn btn-outline" type="button">Loud Yell Auto-React: OFF</button>
+                    <button id="btn-voice-qa" class="btn btn-outline" type="button">Q&A Burst</button>
+                  </div>
                   <div class="vol-meter" title="Mic input level">
                     <div id="vol-meter-bar"></div>
                   </div>
                 </div>
 
                 <div class="transcript-box">
-                  <div class="muted small">Last Heard</div>
-                  <div id="last-transcript" class="transcript-text">Try saying "yellow or pink?", "listening to chat", or test below.</div>
-                  <div id="last-reaction-meta" class="muted small"></div>
+                  <div class="transcript-meta-row">
+                    <span class="muted small">Last Heard</span>
+                    <span id="last-reaction-meta" class="muted small"></span>
+                  </div>
+                  <div id="last-transcript" class="transcript-text">Try saying "yellow or pink?", "listening to chat", or type a test cue below.</div>
                 </div>
 
                 <div class="input-row">
-                  <input id="inp-voice-test" type="text" placeholder='Test voice (e.g. "yellow or pink?", "left path or right path?", "answering questions")' />
+                  <input id="inp-voice-test" type="text" placeholder='Send a voice cue (e.g. "yellow or pink?", "should I do it?", "say my name")' />
                   <button id="btn-voice-test" class="btn btn-white btn-sm" type="button">Test React</button>
                 </div>
               </div>
 
-              <div class="panel-card">
+              <div class="panel-card studio-ai-card">
                 <div class="card-head">
                   <div>
-                    <h2>Local AI & Swarm</h2>
-                    <p class="muted">Use any Ollama or OpenAI-compatible model you have. Higher swarm levels make AI chatters reply nonstop.</p>
+                    <h2>AI Director & Swarm</h2>
+                    <p class="muted">Works with any local Ollama or OpenAI-compatible model you already have.</p>
                   </div>
                   <label class="toggle-inline">
                     <input id="chk-llm" type="checkbox" />
@@ -501,8 +511,11 @@
                   </label>
                 </div>
 
-                <div class="field">
-                  <label>AI Swarm & Reply Level</label>
+                <div class="swarm-row">
+                  <div class="swarm-header">
+                    <label>Swarm Intensity</label>
+                    <span id="ai-probe-status" class="muted small">Not checked yet</span>
+                  </div>
                   <div id="ai-swarm-pills" class="swarm-pills">
                     <button class="model-chip" data-swarm="0" type="button">0 · Voice Only</button>
                     <button class="model-chip" data-swarm="1" type="button">1 · Light</button>
@@ -514,7 +527,7 @@
 
                 <div class="form-grid-2">
                   <div class="field">
-                    <label for="sel-ai-mode">AI Mode</label>
+                    <label for="sel-ai-mode">Mode</label>
                     <select id="sel-ai-mode">
                       <option value="hybrid">Hybrid (Packs → AI Swarm)</option>
                       <option value="autonomous">AI Takeover (All AI)</option>
@@ -524,17 +537,17 @@
                   </div>
                   <div class="field">
                     <label for="inp-stream-topic">Stream Topic / Game</label>
-                    <input id="inp-stream-topic" type="text" value="Just Chatting / Gaming / Coding" placeholder="e.g. Elden Ring, Coding, IRL" />
+                    <input id="inp-stream-topic" type="text" value="Just Chatting / Gaming / Coding" placeholder="e.g. FPS Ranked, Indie Dev, IRL" />
                   </div>
                 </div>
 
                 <div class="form-grid-2">
                   <div class="field">
                     <label for="inp-llm-model">Model Name</label>
-                    <input id="inp-llm-model" type="text" value="qwen2.5:1.5b" placeholder="Any local or cloud model name" />
+                    <input id="inp-llm-model" type="text" value="qwen2.5:1.5b" placeholder="e.g. qwen2.5:1.5b, llama3.2:1b, mistral" />
                   </div>
                   <div class="field">
-                    <label>Suggested Fast Models</label>
+                    <label>Quick Presets</label>
                     <div class="preset-model-row">
                       <button class="model-chip" data-model="qwen2.5:1.5b" type="button">qwen2.5:1.5b</button>
                       <button class="model-chip" data-model="qwen3:1.7b" type="button">qwen3:1.7b</button>
@@ -543,13 +556,6 @@
                       <button class="model-chip" data-model="peakchat" type="button">peakchat</button>
                     </div>
                   </div>
-                </div>
-
-                <div class="row-actions">
-                  <button id="btn-save-llm" class="btn btn-white btn-sm" type="button">Save AI Settings</button>
-                  <button id="btn-ai-ping" class="btn btn-outline btn-sm" type="button">Check Connection</button>
-                  <button id="btn-ai-warm" class="btn btn-outline btn-sm" type="button">Warm Model</button>
-                  <span id="ai-probe-status" class="muted small">Not checked yet</span>
                 </div>
 
                 <div class="ai-telemetry-box">
@@ -562,8 +568,14 @@
                   </div>
                 </div>
 
+                <div class="ai-actions-row">
+                  <button id="btn-save-llm" class="btn btn-white btn-sm" type="button">Save AI</button>
+                  <button id="btn-ai-ping" class="btn btn-outline btn-sm" type="button">Test Connection</button>
+                  <button id="btn-ai-warm" class="btn btn-outline btn-sm" type="button">Warm Model</button>
+                </div>
+
                 <details class="advanced-fold">
-                  <summary>Advanced (Endpoint, API Key & Colab Fine-Tune)</summary>
+                  <summary>Endpoint, API Key &amp; Colab Fine-Tune</summary>
                   <div class="advanced-fold-body">
                     <div class="form-grid-2">
                       <div class="field">
@@ -766,6 +778,14 @@
                     <input id="inp-streamer" class="setting-control" type="text" value="Streamer" />
                   </div>
 
+                  <div class="setting-row setting-row-col">
+                    <div>
+                      <div class="setting-title">Creator Context / About Me (Sent to Local AI)</div>
+                      <div class="muted small">Personal vibe, hometown, language/slang, hobbies, and inside jokes so AI knows you naturally without spamming project names.</div>
+                    </div>
+                    <textarea id="inp-persona" rows="3" placeholder="e.g. Late-night variety streamer, dry humor, indie dev / FPS ranked, inside jokes for chat..."></textarea>
+                  </div>
+
                   <div class="setting-row">
                     <div>
                       <div class="setting-title">Name Mention Cap (<span id="val-name-rate">8%</span>)</div>
@@ -892,11 +912,10 @@
 
           <!-- RIGHT LIVE OBS OVERLAY PREVIEW (Concept B) -->
           <aside class="preview-pane">
+            <div id="preview-resizer" class="preview-resizer" title="Drag to stretch chat preview width"></div>
             <div class="preview-head">
               <span class="preview-title">OBS Overlay Preview</span>
-              <div class="preview-dots" aria-hidden="true">
-                <span></span><span></span><span></span>
-              </div>
+              <span id="preview-width-val" class="mono-val">370px</span>
             </div>
 
             <div id="preview-frame-wrap" class="preview-frame-wrap">
@@ -909,6 +928,10 @@
                 <button class="bg-btn active" data-bg="dark" type="button">Dark</button>
                 <button class="bg-btn" data-bg="checker" type="button">Transparent</button>
               </div>
+              <label class="preview-stretch-wrap" title="Stretch chat window width">
+                <span>Stretch</span>
+                <input id="rng-preview-width" type="range" min="260" max="760" step="10" value="370" />
+              </label>
             </div>
           </aside>
         </div>

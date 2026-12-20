@@ -6,6 +6,7 @@ data/config.json
 data/emotes/catalog.json
 data/emotes/custom/*
 !data/emotes/custom/.gitkeep
-data/packs/personal-*.json
-data/packs/santosh-*.json
+data/packs/*.json
+!data/packs/gaming-chaos.json
+!data/packs/viral-stream-2026.json
 *.log

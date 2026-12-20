@@ -203,6 +203,7 @@ export interface EngineSettings {
   aiMode: AiDirectorMode;
   aiSwarmLevel?: number;
   streamerName: string;
+  streamerPersona?: string;
   streamTopic: string;
   nameMentionRate: number;
   questionRate: number;

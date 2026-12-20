@@ -162,9 +162,9 @@ describe('NPC Chat Engine', () => {
     expect(normalizeSpeechTranscript('Gg, Chad, how many speak Tamil?')).toBe('Gg, chat, how many speak Tamil?');
     expect(normalizeSpeechTranscript('Come on chat w is in chat')).toBe('Come on chat Ws in chat');
     expect(extractChoiceOptions('should I play valo, minecraft, or cs2?')).toEqual(['valo', 'minecraft', 'cs2']);
-    expect(extractChoiceOptions('vote for santosh or do you guys vote for donald trump?')).toEqual([
-      'santosh',
-      'donald trump'
+    expect(extractChoiceOptions('vote for alex or do you guys vote for max?')).toEqual([
+      'alex',
+      'max'
     ]);
     const engine = new ChatEngine(new PackManager(), new EmoteManager(), { running: false });
     const cleaned = sanitizeAiLines(
@@ -184,6 +184,9 @@ describe('NPC Chat Engine', () => {
     expect(cleaned.some((m) => m.includes('Chad, Chad, Chad'))).toBe(false);
     expect(cleaned.filter((m) => m.startsWith('Are you'))).toHaveLength(1);
     expect(cleaned).toContain('wait that actually works');
+    const nameRes = detectVoiceIntentLocal('say my name', 'Alex', engine.getSettings());
+    expect(nameRes.detectedIntent).toBe('say_name');
+    expect(nameRes.messages.some((m) => m.toLowerCase().includes('alex'))).toBe(true);
     engine.destroy();
   });
 });
