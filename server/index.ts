@@ -7,7 +7,7 @@ import type { EngineSettings, Mood, ServerWsEvent, TimelineEvent } from '../shar
 import { EmoteManager } from './emotes.js';
 import { PackManager, buildByoAiPrompt } from './packs.js';
 import { ChatEngine } from './engine.js';
-import { generateVoiceReaction, pingLocalAi } from './listener.js';
+import { generateVoiceReaction, pingLocalAi, stopSpawnedOllama } from './listener.js';
 import { localStt } from './stt.js';
 import { generateColabDatasetJsonl, generateColabNotebookJson } from './colab-export.js';
 import { GlobalHotkeyBridge, DEFAULT_HOTKEY_BINDINGS } from './hotkeys.js';
@@ -731,6 +731,7 @@ async function bootstrap() {
   const shutdown = () => {
     globalKeys.stop();
     localStt.stop();
+    stopSpawnedOllama();
     engine.destroy();
     process.exit(0);
   };
@@ -739,6 +740,7 @@ async function bootstrap() {
   process.on('exit', () => {
     globalKeys.stop();
     localStt.stop();
+    stopSpawnedOllama();
     engine.destroy();
   });
 

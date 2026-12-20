@@ -1324,9 +1324,17 @@ $('btn-save-llm').addEventListener('click', () => {
   setTimeout(() => (btn.textContent = 'Save AI Settings'), 1200);
 });
 
+let aiProbeBusy = false;
+
 async function runAiProbe(warm: boolean) {
+  if (aiProbeBusy) return;
+  aiProbeBusy = true;
+  const pingBtn = $<HTMLButtonElement>('btn-ai-ping');
+  const warmBtn = $<HTMLButtonElement>('btn-ai-warm');
+  pingBtn.disabled = true;
+  warmBtn.disabled = true;
   const statusEl = $('ai-probe-status');
-  statusEl.textContent = warm ? 'Loading model into VRAM...' : 'Checking local AI endpoint...';
+  statusEl.textContent = warm ? 'Loading model silently...' : 'Checking local AI endpoint...';
   try {
     await patchSettings({
       llmEnabled: $<HTMLInputElement>('chk-llm').checked,
@@ -1350,10 +1358,14 @@ async function runAiProbe(warm: boolean) {
     }
     const listText = res.models.length > 0 ? `Models: ${res.models.slice(0, 5).join(', ')}` : 'Connected';
     statusEl.textContent = res.warmed
-      ? `Warmed into VRAM in ${res.latencyMs}ms · ${listText}`
+      ? `Warmed in ${res.latencyMs}ms · ${listText}`
       : `Connected (${res.latencyMs}ms) · ${listText}`;
   } catch (err) {
     statusEl.textContent = `Error: ${(err as Error).message}`;
+  } finally {
+    aiProbeBusy = false;
+    pingBtn.disabled = false;
+    warmBtn.disabled = false;
   }
 }
 

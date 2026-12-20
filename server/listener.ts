@@ -1,10 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import type { EngineSettings, Mood, StageFilterMode } from '../shared/types.js';
 import { isMessageSafe } from './packs.js';
 
 let ollamaBootPromise: Promise<boolean> | null = null;
+let spawnedOllama: ChildProcess | null = null;
+let lastOllamaLaunchAt = 0;
+
+export function stopSpawnedOllama(): void {
+  if (spawnedOllama) {
+    try {
+      spawnedOllama.kill();
+    } catch {
+      // ignore
+    }
+    spawnedOllama = null;
+  }
+}
 
 export async function ensureOllamaRunning(endpoint: string): Promise<boolean> {
   if (!isOllamaLike(endpoint)) return true;
@@ -13,11 +26,14 @@ export async function ensureOllamaRunning(endpoint: string): Promise<boolean> {
     const r = await fetch(`${baseUrl}/api/tags`, { signal: AbortSignal.timeout(1200) });
     if (r.ok) return true;
   } catch {
-    // Not running yet — try auto-launching local Ollama
+    // Not running yet — try auto-launching local Ollama silently
   }
   if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(baseUrl)) return false;
   if (ollamaBootPromise) return ollamaBootPromise;
+  if (spawnedOllama && spawnedOllama.exitCode === null) return false;
+  if (Date.now() - lastOllamaLaunchAt < 15000) return false;
 
+  lastOllamaLaunchAt = Date.now();
   ollamaBootPromise = (async () => {
     const candidates = [
       process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe') : '',
@@ -26,8 +42,20 @@ export async function ensureOllamaRunning(endpoint: string): Promise<boolean> {
     const bin = candidates.find((c) => c === 'ollama' || fs.existsSync(c));
     if (!bin) return false;
     try {
-      const child = spawn(bin, ['serve'], { detached: true, stdio: 'ignore', windowsHide: true });
-      child.unref();
+      // IMPORTANT: keep detached: false so Windows honors windowsHide (CREATE_NO_WINDOW).
+      // With detached: true, Node overrides windowsHide and Ollama's GPU probes flash ~20 cmd windows.
+      const child = spawn(bin, ['serve'], {
+        detached: false,
+        stdio: 'ignore',
+        windowsHide: true
+      });
+      spawnedOllama = child;
+      child.on('exit', () => {
+        if (spawnedOllama === child) spawnedOllama = null;
+      });
+      child.on('error', () => {
+        if (spawnedOllama === child) spawnedOllama = null;
+      });
     } catch {
       return false;
     }
